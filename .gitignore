@@ -1,0 +1,11 @@
+.tools/
+.local/
+.next/
+.env*
+!.env.example
+node_modules/
+.vercel/
+*.tsbuildinfo
+design/
+*.log
+next-env.d.ts
