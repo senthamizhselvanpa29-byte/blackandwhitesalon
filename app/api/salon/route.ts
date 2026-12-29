@@ -1,0 +1,204 @@
+import { cookies } from 'next/headers'
+import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import { date, settings, requestSchema, clock, type Booking } from '@/lib/model'
+import { ensure, Problem, reserve, availability, clean } from '@/lib/schedule'
+import { read, mutate, admin, local, secret, session, sha, token, rate, same, file } from '@/lib/store'
+import sharp from 'sharp'
+const json = (v: unknown, status = 200) =>
+  Response.json(v, { status, headers: { 'Cache-Control': 'private, no-store' } })
+const ids = requestSchema.shape.ids
+const slot = z.object({ ids, date, staff: z.string().max(64) })
+const ticket = z.object({ ref: z.string().max(25), token: z.string().length(48) })
+export async function POST(req: Request) {
+  try {
+    const host = new URL(req.url)
+    const origin = new URL(req.headers.get('origin') || 'about:blank')
+    ensure(
+      origin.host === req.headers.get('host') &&
+        origin.protocol.match(/^https?:$/) &&
+        (!local || ['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname)),
+      'Invalid origin',
+    )
+    if (!local) ensure(origin.protocol === 'https:', 'HTTPS required')
+    const jar = await cookies(),
+      isAdmin = admin(jar.get('salon')?.value)
+    const ip = process.env.VERCEL ? req.headers.get('x-real-ip') || 'unknown' : host.hostname
+    const length = Number(req.headers.get('content-length'))
+    if (req.headers.get('content-type') === 'application/octet-stream') {
+      ensure(isAdmin && length > 0 && length <= 4000000, 'Admin access and a photo under 4 MB required')
+      const bytes = await sharp(Buffer.from(await req.arrayBuffer()), { limitInputPixels: 30000000 })
+        .rotate()
+        .resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 85 })
+        .toBuffer()
+      const id = randomUUID()
+      await file(id, 'save', bytes)
+      return json({ photo: '/api/photo/' + id })
+    }
+    ensure(length < 300000 && req.headers.get('content-type') === 'application/json', 'Invalid request')
+    const body = await req.json().catch(() => null),
+      op = z.string().max(30).parse(body?.op)
+    if (op === 'login') {
+      await rate('login' + ip, 8)
+      ensure(same(secret(), z.string().max(256).parse(body.password)), 'Check your password')
+      jar.set('salon', session(), {
+        httpOnly: true,
+        secure: !local,
+        sameSite: 'strict',
+        maxAge: 28800,
+        path: '/',
+      })
+      return json({ ok: true })
+    }
+    if (op === 'logout') {
+      jar.delete('salon')
+      return json({ ok: true })
+    }
+    if (op === 'slots') {
+      const { ids, date, staff } = slot.parse(body)
+      if (!isAdmin) await rate('view' + ip, 180)
+      const state = await read()
+      const manager = isAdmin && !!body.manager
+      const a = availability(
+        state.config,
+        manager ? state.bookings.filter((o) => o.ref !== body.ref) : state.bookings,
+        ids,
+        date,
+        staff,
+        Date.now(),
+        manager,
+      )
+      return json({ ...a, slots: Object.keys(a.slots), rev: state.rev })
+    }
+    if (op === 'book') {
+      const input = requestSchema.parse(body)
+      await rate('book' + ip, 12)
+      await rate('phone' + input.phone, 5)
+      const ref = 'RBW-' + token().slice(0, 12).toUpperCase(),
+        access = token()
+      return json(
+        await mutate((s) => {
+          ensure(s.rev === body.rev, 'Details changed. Refresh and try again.')
+          const b = reserve(s.config, s.bookings, input, ref, sha(access))
+          s.bookings.unshift(b)
+          return { booking: clean(b), token: access }
+        }),
+      )
+    }
+    if (op === 'status' || op === 'cancel' || op === 'move') {
+      await rate('status' + ip, 180)
+      const request = ticket.parse(body)
+      const find = (list: Booking[]) => {
+        const b = list.find((b) => b.ref === request.ref)
+        ensure(b && same(b.hash, sha(request.token)), 'Invalid tracking link')
+        return b
+      }
+      if (op === 'status') return json({ booking: clean(find((await read()).bookings)) })
+      return json(
+        await mutate((s) => {
+          const b = find(s.bookings)
+          ensure(['pending', 'requested', 'confirmed'].includes(b.status), 'This request is closed')
+          if (op === 'cancel') {
+            b.status = 'cancelled'
+            b.updated = Date.now()
+          } else {
+            const input = requestSchema.parse({
+              ...b,
+              date: body.date,
+              time: body.time,
+              staff: body.staff,
+              trap: '',
+            })
+            const moved = reserve(
+              s.config,
+              s.bookings.filter((o) => o !== b),
+              input,
+              b.ref,
+              b.hash,
+            )
+            Object.assign(b, moved, { created: b.created })
+          }
+          return { booking: clean(b) }
+        }),
+      )
+    }
+    if (!isAdmin) return json({ error: 'Sign in to continue' }, 401)
+    if (op === 'dashboard') {
+      const { config, bookings, rev } = await read()
+      return json({ config, bookings: bookings.map(clean), rev })
+    }
+    if (op === 'save') {
+      const cfg = settings.parse(body.config)
+      return json(
+        await mutate((s) => {
+          ensure(s.rev === body.rev, 'Settings changed. Reload first.')
+          for (const b of s.bookings.filter((b) => b.status === 'confirmed' || b.status === 'pending')) {
+            ensure(
+              cfg.staff.some((p) => p.id === b.staff) &&
+                b.ids.every((id) => cfg.services.some((v) => v.id === id)),
+              'Reschedule active appointments before removing staff or services',
+            )
+          }
+          s.config = cfg
+          return { rev: ++s.rev }
+        }),
+      )
+    }
+    if (op === 'deletePhoto') {
+      const id = z.uuid().parse(body.id)
+      ensure(
+        !JSON.stringify((await read()).config).includes(id),
+        'Remove the photo from all pages and save first',
+      )
+      await file(id, 'remove')
+      return json({ ok: true })
+    }
+    if (op === 'action') {
+      return json(
+        await mutate((s) => {
+          const b = s.bookings.find((x) => x.ref === body.ref)
+          ensure(b && b.updated === body.updated, 'Reload the latest appointment')
+          if (body.action === 'confirm') {
+            ensure(['requested', 'pending', 'confirmed'].includes(b.status), 'Request is closed')
+            const input = requestSchema.parse({
+              ...b,
+              trap: '',
+              date: date.parse(body.date),
+              time: clock.parse(body.time),
+              staff: body.staff,
+            })
+            const fresh = reserve(
+              s.config,
+              s.bookings.filter((o) => o !== b),
+              input,
+              b.ref,
+              b.hash,
+              Date.now(),
+              true,
+            )
+            Object.assign(b, fresh, { created: b.created })
+          } else if (
+            body.action === 'cancel' &&
+            ['requested', 'pending', 'confirmed'].includes(b.status)
+          )
+            b.status = 'cancelled'
+          else if (body.action === 'done' && b.status === 'confirmed') b.status = 'completed'
+          else if (body.action === 'remind' && b.status === 'confirmed') b.reminded = true
+          else throw new Problem('Invalid action')
+          b.updated = Date.now()
+          return { booking: clean(b) }
+        }),
+      )
+    }
+    return json({ error: 'Unknown action' }, 400)
+  } catch (e) {
+    if (e instanceof Problem) return json({ error: e.message }, 409)
+    if (e instanceof z.ZodError)
+      return json(
+        { error: 'Please check ' + e.issues[0].path.join(' / ') + ' — ' + e.issues[0].message },
+        400,
+      )
+    return json({ error: 'Unable to process this request. Please try again or call the salon.' }, 503)
+  }
+}
