@@ -1,3 +1,21 @@
+.salonIntro {
+  position:fixed; inset:0; margin:0; border:0; padding:0;
+  width:100%; height:100%; max-width:none; max-height:none;
+  overflow:hidden; background:#080808; color:white;
+}
+.salonIntro::backdrop { background:transparent }
+.salonIntro canvas { position:absolute; inset:0; width:100%; height:100% }
+.salonIntro div {
+  position:absolute; bottom:12%; width:100%; text-align:center;
+  font:500 clamp(19px,5vw,40px) Cormorant,serif; text-transform:uppercase; letter-spacing:.1em;
+}
+.salonIntro small { display:block; font:600 10px Manrope,sans-serif; letter-spacing:.42em; margin-top:9px }
+.salonIntro button { position:absolute; right:4%; top:4%; padding:14px; font-size:13px }
+.salonIntro.reveal { animation: cutAway .48s cubic-bezier(.76,0,.24,1) forwards }
+@keyframes cutAway {
+  from { clip-path:polygon(0 0,100% 0,100% 43%,0 51%,0 51%,100% 43%,100% 100%,0 100%) }
+  to { clip-path:polygon(0 0,100% 0,100% 0,0 0,0 100%,100% 100%,100% 100%,0 100%) }
+}
 @font-face {
   font-family: Cormorant;
   src: url('@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2');
