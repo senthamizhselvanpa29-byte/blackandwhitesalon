@@ -224,6 +224,7 @@ export async function POST(req: Request) {
         { error: 'Please check ' + e.issues[0].path.join(' / ') + ' — ' + e.issues[0].message },
         400,
       )
+    console.error('Salon operation failed', e instanceof Error ? e.name : 'unknown')
     return json({ error: 'Unable to process this request. Please try again or call the salon.' }, 503)
   }
 }

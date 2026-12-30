@@ -1,14 +1,19 @@
-import { BlobPreconditionFailedError, del, get, put } from '@vercel/blob'
+import { BlobNotFoundError, BlobPreconditionFailedError, del, get, head, put } from '@vercel/blob'
 import { randomBytes, createHash } from 'node:crypto'
 import { ensure } from './schedule'
 
 const digest = (value: string) => createHash('sha256').update(value).digest('hex')
-const readLatest = (key: string) => get('salon/' + key, { access: 'private', useCache: false })
+const readLatest = (key: string) =>
+  get('salon/' + key, {
+    access: 'private',
+    useCache: false,
+    headers: { 'Accept-Encoding': 'identity' },
+  })
 
 async function snapshot<T>(key: string, initial: () => T) {
   const result = await readLatest(key)
   if (!result) return { data: initial(), etag: undefined }
-  if (!result.stream || !result.blob.etag) throw Error('Missing storage revision')
+  if (!result.stream) throw Error('Missing storage content')
   return { data: (await new Response(result.stream).json()) as T, etag: result.blob.etag }
 }
 
@@ -19,10 +24,20 @@ export async function loadPrivate<T>(key: string, initial: () => T) {
 // Rerun validation against the winning revision if two staff or customers write together.
 export async function updatePrivate<T, R>(key: string, initial: () => T, apply: (data: T) => R) {
   for (let attempt = 0; attempt < 6; attempt++) {
-    const { data, etag } = await snapshot(key, initial)
+    // Fetch the storage revision before the uncached data. An HTTP representation
+    // can have a different ETag after compression, especially for larger files.
+    const path = 'salon/' + key
+    const metadata = await head(path).catch((error) => {
+      if (error instanceof BlobNotFoundError) return null
+      throw error
+    })
+    const { data, etag: responseTag } = await snapshot(key, initial)
+    if (metadata && responseTag === undefined) continue
+    const etag = metadata?.etag
+    if (metadata && !etag) throw Error('Missing storage revision')
     const result = apply(data)
     try {
-      await put('salon/' + key, JSON.stringify(data), {
+      await put(path, JSON.stringify(data), {
         access: 'private',
         addRandomSuffix: false,
         contentType: 'application/json',
@@ -36,6 +51,7 @@ export async function updatePrivate<T, R>(key: string, initial: () => T, apply: 
         !(!etag && err instanceof Error && /already exists/i.test(err.message))
       )
         throw err
+      if (attempt === 5) console.error('Conditional write retries exhausted', key)
       await new Promise((resolve) => setTimeout(resolve, 24 + Math.random() * 60))
     }
   }
