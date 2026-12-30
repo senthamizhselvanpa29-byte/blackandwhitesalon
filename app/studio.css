@@ -1621,3 +1621,109 @@ body:has(.salonIntro[open]) :is(.slideProgress, .heroText) {
     transform: none;
   }
 }
+.weddingShortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  color: #eee;
+  font-size: 14px;
+  font-weight: 600;
+}
+.weddingShortcut span {
+  transition: transform 0.3s;
+}
+.weddingShortcut:hover span {
+  transform: translateY(4px);
+}
+.weddingEdit {
+  margin-top: var(--dock-space);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8%;
+  align-items: center;
+  padding-block: clamp(48px, 7vw, 125px) calc(60px + var(--dock-space));
+  border-top: 1px solid #ffffff26;
+}
+.weddingEdit h2 {
+  font-size: clamp(52px, 6vw, 108px);
+  line-height: 0.98;
+  margin: 28px 0 18px;
+}
+.weddingEdit h2 em {
+  display: block;
+}
+.weddingEdit h2:lang(ta) {
+  font-size: clamp(28px, 3.2vw, 54px);
+  line-height: 1.45;
+}
+.weddingEdit p {
+  max-width: 44ch;
+  margin-bottom: 30px;
+  color: #c4c4c4;
+}
+.weddingEdit a {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  font-size: clamp(17px, 1.5vw, 25px);
+  padding: 19px 0;
+  border-top: 1px solid #ffffff38;
+  transition: padding 0.3s;
+}
+.weddingEdit a:lang(ta) {
+  font-size: 16px;
+}
+.weddingEdit a:last-child {
+  border-bottom: 1px solid #ffffff38;
+}
+.weddingEdit a:hover {
+  color: white;
+  padding-left: 10px;
+}
+.weddingEdit a small {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: #aaa;
+}
+.weddingEdit a svg {
+  margin-left: auto;
+}
+.weddingEdit figure {
+  position: relative;
+  margin: 0;
+  padding: 0 0 7% 14%;
+}
+.weddingEdit figure img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-position: center 25%;
+  border-radius: 20px;
+}
+.weddingEdit figure img + img {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 42%;
+  border: 7px solid #080808;
+}
+@media (max-width: 780px) {
+  .weddingEdit {
+    grid-template-columns: 1fr;
+    gap: 35px;
+  }
+  .weddingEdit figure {
+    width: min(95%, 440px);
+    margin: auto;
+  }
+  .weddingShortcut {
+    margin-top: 10px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 710px) {
+  .showcase .heroText {
+    padding-bottom: 12px;
+  }
+}

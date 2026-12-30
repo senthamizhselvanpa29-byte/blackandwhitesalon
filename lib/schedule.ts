@@ -33,12 +33,20 @@ export function availability(
   staff = '',
   now = Date.now(),
   admin = false,
+  visitMinutes?: number,
 ) {
   const list = services(c, ids),
-    { price, minutes: duration } = estimate(list, c, d)
+    { price, minutes: standard } = estimate(list, c, d)
+  const manual = admin && !canSchedule(c, list) && visitMinutes !== undefined
+  if (manual)
+    ensure(
+      Number.isInteger(visitMinutes) && visitMinutes >= 5 && visitMinutes <= 720,
+      'Choose a duration between 5 and 720 minutes',
+    )
+  const duration = manual ? visitMinutes : standard
   const hours = c.hours[day(d)],
     slots: Record<string, string[]> = {}
-  const ready = canSchedule(c, list),
+  const ready = canSchedule(c, list) || manual,
     closed =
       hours.closed ||
       c.holidays.includes(d) ||
@@ -62,10 +70,14 @@ export function availability(
       [...points].some(
         (p) =>
           overlaps.filter((b) => minutes(b.time) <= p && minutes(b.time) + b.minutes! > p).length >=
-          c.chairs,
+          (c.chairs || 1),
       )
     )
       continue
+    if (manual && !c.staff.length && !staff) {
+      slots[t] = ['']
+      continue
+    }
     const free = c.staff.filter(
       (p) =>
         (!staff || staff === p.id) &&
@@ -88,9 +100,10 @@ export function reserve(
   hash: string,
   now = Date.now(),
   admin = false,
+  visitMinutes?: number,
 ): Booking {
   const { trap, ...req } = input
-  const info = availability(c, bookings, input.ids, input.date, input.staff, now, admin)
+  const info = availability(c, bookings, input.ids, input.date, input.staff, now, admin, visitMinutes)
   ensure(!info.closed, 'Choose another date')
   ensure(
     !input.staff ||
@@ -118,7 +131,7 @@ export function reserve(
     )
   if (info.ready) {
     const staff = info.slots[input.time]?.[0]
-    ensure(staff, 'That time is unavailable. Choose another slot.')
+    ensure(staff !== undefined, 'That time is unavailable. Choose another slot.')
     req.staff = staff
   } else ensure(!input.time && !admin, 'Schedule required')
   return {

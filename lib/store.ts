@@ -5,9 +5,14 @@ import path from 'node:path'
 import { type Booking, type Config, initial } from './model'
 import { expire, ensure } from './schedule'
 import { expandMenu } from './catalog'
+import { media } from './media'
+import { loadPrivate, updatePrivate, throttle, privatePhoto } from './private-store'
 type Db = { config: Config; bookings: Booking[]; version: number; rev: number }
 // Runtime data lives outside the deployment and must never be bundled.
-const dir = path.join(/* turbopackIgnore: true */ process.cwd(), process.env.SALON_TEST === '1' ? '.tools/test-db' : '.local')
+const dir = path.join(
+  /* turbopackIgnore: true */ process.cwd(),
+  process.env.SALON_TEST === '1' ? '.tools/test-db' : '.local',
+)
 const url = process.env.SUPABASE_URL,
   key = process.env.SUPABASE_SERVICE_ROLE_KEY
 const cloud =
@@ -15,8 +20,19 @@ const cloud =
     ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
     : null
 export const local = !cloud && !url && !key && !process.env.VERCEL && process.env.PUBLISHED !== 'true'
-// The public owner preview is read-only. Never fall back to a demo on a configured live site.
-export const demo = !!process.env.VERCEL && !url && !key && process.env.PUBLISHED !== 'true'
+export const appointments =
+  !url &&
+  !key &&
+  process.env.VERCEL_ENV === 'production' &&
+  !!process.env.BLOB_STORE_ID &&
+  /^[a-f0-9]{64}$/.test(process.env.SALON_ADMIN_SHA256 || '')
+export const demo =
+  !!process.env.VERCEL && !url && !key && !appointments && process.env.PUBLISHED !== 'true'
+function initialStore(): Db {
+  const config = expandMenu(initial(), true)
+  config.approved = media.map((item) => item.id)
+  return { config, bookings: [], version: 0, rev: 0 }
+}
 function sqlite() {
   ensure(local, 'Database needs configuration')
   fs.mkdirSync(dir, { recursive: true })
@@ -32,7 +48,9 @@ function sqlite() {
 }
 export async function read(): Promise<Db> {
   let state: Db
-  if (cloud) {
+  if (appointments) {
+    state = await loadPrivate('appointments.json', initialStore)
+  } else if (cloud) {
     const { data, error } = await cloud.rpc('salon_read')
     if (error) throw Error('Database unavailable')
     state = { ...data, config: data.config ?? initial() }
@@ -45,11 +63,20 @@ export async function read(): Promise<Db> {
       db.close()
     }
   }
-  expandMenu(state.config, local)
+  expandMenu(state.config, local || appointments)
   state.bookings.forEach((b) => expire(b, Date.now()))
   return state
 }
 export async function mutate<T>(change: (state: Db) => T) {
+  if (appointments) {
+    return updatePrivate('appointments.json', initialStore, (state) => {
+      expandMenu(state.config, true)
+      state.bookings.forEach((b) => expire(b, Date.now()))
+      const result = change(state)
+      state.version++
+      return result
+    })
+  }
   for (let n = 0; n < 6; n++) {
     const state = await read(),
       value = change(state)
@@ -117,6 +144,7 @@ export async function rate(id: string, limit: number) {
   const time = Date.now(),
     until = Math.floor(time / 600000) * 600000 + 600000,
     k = sha(id + until)
+  if (appointments) return throttle(id, limit, until)
   if (cloud) {
     const { data, error } = await cloud.rpc('salon_rate', { bucket: k, expires: until })
     if (error) throw Error('Rate check failed')
@@ -136,6 +164,7 @@ export async function rate(id: string, limit: number) {
 }
 export async function file(id: string, action: 'save' | 'remove' | 'get', bytes?: Buffer) {
   ensure(/^[0-9a-f-]{36}$/.test(id), 'Invalid photo')
+  if (appointments) return privatePhoto(id, action, bytes)
   if (cloud) {
     const bucket = cloud.storage.from('salon-images')
     if (action === 'get') {

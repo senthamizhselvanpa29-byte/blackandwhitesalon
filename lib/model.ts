@@ -5,7 +5,7 @@ export const groups = {
   'hair-colouring': ['Hair colouring', 'முடிக்கு நிறமிடுதல்'],
   'hair-treatment': ['Hair care', 'முடி பராமரிப்பு'],
   'skin-care': ['Facial & skin care', 'முகம் மற்றும் சருமப் பராமரிப்பு'],
-  groom: ['Groom makeup', 'மணமகன் அலங்காரம்'],
+  groom: ['Wedding makeup', 'திருமண அலங்காரம்'],
 } as const
 export type Group = keyof typeof groups
 export const categories = Object.keys(groups) as Group[]

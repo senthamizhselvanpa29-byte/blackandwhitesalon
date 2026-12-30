@@ -3,12 +3,28 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { date, settings, requestSchema, clock, type Booking } from '@/lib/model'
 import { ensure, Problem, reserve, availability, clean } from '@/lib/schedule'
-import { read, mutate, admin, demo, local, secret, session, sha, token, rate, same, file } from '@/lib/store'
+import {
+  read,
+  mutate,
+  admin,
+  appointments,
+  demo,
+  local,
+  secret,
+  session,
+  sha,
+  token,
+  rate,
+  same,
+  file,
+} from '@/lib/store'
+import { startSession, validSession, endSession } from '@/lib/private-store'
 import sharp from 'sharp'
 const json = (v: unknown, status = 200) =>
   Response.json(v, { status, headers: { 'Cache-Control': 'private, no-store' } })
 const ids = requestSchema.shape.ids
 const slot = z.object({ ids, date, staff: z.string().max(64) })
+const duration = z.number().int().min(5).max(720).optional()
 const ticket = z.object({ ref: z.string().max(25), token: z.string().length(48) })
 export async function POST(req: Request) {
   if (demo) return json({ error: 'The demo does not accept online bookings.' }, 403)
@@ -23,7 +39,8 @@ export async function POST(req: Request) {
     )
     if (!local) ensure(origin.protocol === 'https:', 'HTTPS required')
     const jar = await cookies(),
-      isAdmin = admin(jar.get('salon')?.value)
+      cookie = jar.get('salon')?.value || '',
+      isAdmin = appointments ? await validSession(cookie) : admin(cookie)
     const ip = process.env.VERCEL ? req.headers.get('x-real-ip') || 'unknown' : host.hostname
     const length = Number(req.headers.get('content-length'))
     if (req.headers.get('content-type') === 'application/octet-stream') {
@@ -42,8 +59,12 @@ export async function POST(req: Request) {
       op = z.string().max(30).parse(body?.op)
     if (op === 'login') {
       await rate('login' + ip, 8)
-      ensure(same(secret(), z.string().max(256).parse(body.password)), 'Check your password')
-      jar.set('salon', session(), {
+      const password = z.string().max(256).parse(body.password)
+      ensure(
+        appointments ? same(process.env.SALON_ADMIN_SHA256!, sha(password)) : same(secret(), password),
+        'Check your password',
+      )
+      jar.set('salon', appointments ? await startSession() : session(), {
         httpOnly: true,
         secure: !local,
         sameSite: 'strict',
@@ -53,6 +74,7 @@ export async function POST(req: Request) {
       return json({ ok: true })
     }
     if (op === 'logout') {
+      if (appointments && isAdmin) await endSession(cookie)
       jar.delete('salon')
       return json({ ok: true })
     }
@@ -69,6 +91,7 @@ export async function POST(req: Request) {
         staff,
         Date.now(),
         manager,
+        manager ? duration.parse(body.visitMinutes) : undefined,
       )
       return json({ ...a, slots: Object.keys(a.slots), rev: state.rev })
     }
@@ -136,7 +159,7 @@ export async function POST(req: Request) {
           ensure(s.rev === body.rev, 'Settings changed. Reload first.')
           for (const b of s.bookings.filter((b) => b.status === 'confirmed' || b.status === 'pending')) {
             ensure(
-              cfg.staff.some((p) => p.id === b.staff) &&
+              (!b.staff || cfg.staff.some((p) => p.id === b.staff)) &&
                 b.ids.every((id) => cfg.services.some((v) => v.id === id)),
               'Reschedule active appointments before removing staff or services',
             )
@@ -177,6 +200,7 @@ export async function POST(req: Request) {
               b.hash,
               Date.now(),
               true,
+              duration.parse(body.visitMinutes),
             )
             Object.assign(b, fresh, { created: b.created })
           } else if (

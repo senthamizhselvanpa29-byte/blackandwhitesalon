@@ -6,6 +6,7 @@ import {
   type Group,
   type PublicBooking as B,
   categories,
+  canSchedule,
   groups,
   today,
   money,
@@ -80,9 +81,15 @@ function Appointment({
     [times, set] = useState<string[]>(),
     [open, show] = useState(false)
   const active = ['pending', 'requested', 'confirmed'].includes(b.status)
+  const manual = !canSchedule(
+    c,
+    c.services.filter((service) => b.ids.includes(service.id)),
+  )
+  const [length, setLength] = useState(String(b.minutes ?? ''))
+  const visitMinutes = manual ? Number(length) : undefined
   const action = async (action: string) => {
     try {
-      await api('action', { action, ref: b.ref, date, time, staff, updated: b.updated })
+      await api('action', { action, ref: b.ref, date, time, staff, updated: b.updated, visitMinutes })
       refresh()
       notice('Appointment updated. Contact your customer to let them know.')
     } catch (e) {
@@ -90,17 +97,26 @@ function Appointment({
     }
   }
   useEffect(() => {
-    if (!open || !active || !date) return
+    set(undefined)
+    if (
+      !open ||
+      !active ||
+      !date ||
+      (manual && (!visitMinutes || visitMinutes < 5 || visitMinutes > 720))
+    )
+      return
     let live = true
-    api('slots', { ids: b.ids, date, staff, manager: true, ref: b.ref })
+    api('slots', { ids: b.ids, date, staff, manager: true, ref: b.ref, visitMinutes })
       .then((r) => {
         if (live) set(r.slots)
       })
-      .catch(() => set([]))
+      .catch(() => {
+        if (live) set([])
+      })
     return () => {
       live = false
     }
-  }, [date, staff, open])
+  }, [date, staff, open, manual, visitMinutes, active, b.ref])
   return (
     <details onToggle={(e) => show(e.currentTarget.open)}>
       <summary>
@@ -126,26 +142,45 @@ function Appointment({
               }}
               type="date"
             />
+            {manual && (
+              <label>
+                Visit length (minutes)
+                <input
+                  type="number"
+                  min="5"
+                  max="720"
+                  placeholder="Enter duration"
+                  value={length}
+                  onChange={(e) => {
+                    setLength(e.target.value)
+                    t('')
+                    set(undefined)
+                  }}
+                />
+              </label>
+            )}
+            {c.staff.length > 0 && (
+              <label>
+                Stylist
+                <select
+                  value={staff}
+                  onChange={(e) => {
+                    s(e.target.value)
+                    t('')
+                  }}
+                >
+                  <option value="">Any</option>
+                  {c.staff.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
-              Stylist
-              <select
-                value={staff}
-                onChange={(e) => {
-                  s(e.target.value)
-                  t('')
-                }}
-              >
-                <option value="">Any</option>
-                {c.staff.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Available time
-              <select value={time} onChange={(e) => t(e.target.value)}>
+              Available time (IST)
+              <select disabled={!times?.length} value={time} onChange={(e) => t(e.target.value)}>
                 <option value="">Choose time</option>
                 {times?.map((v) => (
                   <option key={v} value={v}>
@@ -156,10 +191,7 @@ function Appointment({
             </label>
           </div>
           {times && !times.length && (
-            <p>
-              Check your schedule, chair count, staff availability and service durations. Choose a future
-              day.
-            </p>
+            <p>No available time fits this visit. Check the date, opening hours and visit length.</p>
           )}
           <div className="actions">
             <button
@@ -167,7 +199,7 @@ function Appointment({
               disabled={!time || !times?.includes(time)}
               onClick={() => action('confirm')}
             >
-              {b.status === 'confirmed' ? 'Reschedule' : 'Confirm'}
+              {b.status === 'confirmed' ? 'Reschedule' : 'Confirm appointment'}
             </button>
             <button onClick={() => confirm('Cancel this request?') && action('cancel')}>Cancel</button>
             {b.status === 'confirmed' && (
@@ -261,11 +293,15 @@ export default function Admin({ local }: { local: boolean }) {
   }, [])
   useEffect(() => {
     if (!c) return
-    const timer = setInterval(
-      () => refresh().catch(() => notice('Session expired or offline. Sign in again.')),
-      30000,
-    )
-    return () => clearInterval(timer)
+    const sync = () => {
+      if (!document.hidden) refresh().catch(() => notice('Session expired or offline. Sign in again.'))
+    }
+    const timer = setInterval(sync, 15000)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', sync)
+    }
   }, [!!c])
   useEffect(() => {
     const leave = (e: BeforeUnloadEvent) => {
@@ -417,10 +453,14 @@ export default function Admin({ local }: { local: boolean }) {
       </div>
       {tab === 0 && (
         <>
-          <h3>
+          <h3 aria-live="polite">
             {active.filter((b) => b.date === day).length} today ·{' '}
             {active.filter((b) => b.status !== 'confirmed').length} awaiting confirmation
           </h3>
+          <p>
+            Open a request, choose the visit length and an available time, then confirm. The customer's
+            private link updates automatically.
+          </p>
           <p>
             {rows.filter((b) => b.status === 'completed').length} completed ·{' '}
             {money(rows.reduce((n, b) => n + (b.status === 'completed' ? b.price || 0 : 0), 0))} in

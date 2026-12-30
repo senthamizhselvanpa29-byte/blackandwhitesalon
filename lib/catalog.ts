@@ -107,6 +107,14 @@ const additions: [string, Group, string, string, string, string][] = [
     'முடியின் நீளத்திற்கும் திருமண உடைக்கும் ஏற்ற சிகை அலங்காரம்.',
   ],
   [
+    'bridal',
+    'groom',
+    'Bridal makeup',
+    'மணமகள் மேக்கப்',
+    'Request a bridal consultation. Share your ceremony time and ask about HD makeup, skin preparation and outfit colours.',
+    'முகூர்த்த நேரத்தைக் குறிப்பிட்டு மணமகள் அலங்காரத்திற்கு ஆலோசனை கேளுங்கள். எச்.டி. மேக்கப், சருமப் பராமரிப்பு மற்றும் உடையின் நிறம் பற்றி பேசலாம்.',
+  ],
+  [
     'reception',
     'groom',
     'Reception makeup',
@@ -119,8 +127,9 @@ const additions: [string, Group, string, string, string, string][] = [
 // Upgrade a previous menu once. Persist the version with the next normal save so
 // deleting or hiding an option in the dashboard remains effective.
 export function expandMenu(c: Config, demo: boolean) {
-  if (c.menuVersion) return c
+  if ((c.menuVersion ?? 0) >= 2) return c
   for (const [id, group, name, ta, detail, tamil] of additions) {
+    if (c.menuVersion === 1 && id !== 'bridal') continue
     if (c.services.length >= 150) break
     if (
       c.services.some((s) => s.id === id || s.name.toLowerCase() === name.toLowerCase() || s.ta === ta)
@@ -140,7 +149,7 @@ export function expandMenu(c: Config, demo: boolean) {
       package: false,
     })
   }
-  c.menuVersion = 1
+  c.menuVersion = 2
   return c
 }
 
@@ -158,7 +167,8 @@ const aliases: Record<string, string> = {
   highlights: 'streaks colour color',
   cleanup: 'cleanup clean up face wash',
   facial: 'face pack facial',
-  hd: 'bridal marriage wedding make up',
+  hd: 'marriage wedding make up',
+  bridal: 'bride bridal marriage wedding hd makeup make up consultation மணப்பெண்',
   reception: 'wedding make up',
 }
 const normalize = (s: string) => s.toLowerCase().replace(/[-\s&.]+/g, '')

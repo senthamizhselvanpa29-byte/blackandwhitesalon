@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props) {
   if (!Object.hasOwn(pages, p)) return { title: '404' }
   const label = pages[p][+ta],
     title =
-      (p === '/' ? (ta ? 'சிகையலங்காரம்' : 'Haircuts & groom makeup') : label) +
+      (p === '/' ? (ta ? 'சிகை மற்றும் திருமண அலங்காரம்' : 'Haircuts, bridal & HD makeup') : label) +
       ' | ' +
       name +
       ' · ' +

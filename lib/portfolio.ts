@@ -73,6 +73,15 @@ export function portfolio(c: Config) {
   }
   // The page receives a clone, so these choices never overwrite owner settings.
   for (const service of c.services) {
+    if (service.id === 'bridal') {
+      // The kit and studio are authentic. Never label a groom's portrait as bridal work.
+      const slides = [service.photo, sources.get('CtM-nRuAHJb'), photos.main?.photo].filter(
+        (v): v is string => !!v,
+      )
+      service.slides = [...new Set(slides)]
+      service.photo = service.slides[0] || ''
+      continue
+    }
     const key = service.group === 'hair-treatment' ? 'haircare' : service.group
     const urls = [
       service.photo,

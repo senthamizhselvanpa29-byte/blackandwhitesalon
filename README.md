@@ -22,7 +22,9 @@ The demo uses 61 WebP photographs and stills and four silent MP4 clips from the 
 
 ## Vercel owner demo
 
-With no Supabase settings and `PUBLISHED` unset or false, Vercel renders a read-only preview in both languages. Visitors can explore 20 services, choose a preferred date and call the salon. The preview collects no booking details, disables administration and requests that search engines skip indexing. For live appointments, configure the database and owner credentials using the operations guide. Review public assets and service availability with the owner before launch.
+The salon project uses a production-only private Vercel Blob store in Mumbai. Vercel provides the store ID and short-lived credentials. A high-entropy owner password stays offline. Only its SHA-256 verifier is configured as the production secret `SALON_ADMIN_SHA256`. To rotate it, generate a new 32-byte random password, replace the verifier with the hex digest of the exact password text and redeploy. Existing sessions will no longer work on the new deployment.
+
+Customers select services and a date at `/booking`. Sign in at `/admin`, open Appointments, and choose a request. Enter its length in minutes and select an available time in India. Confirm the appointment. The customer's private tracking link reflects the change. Contact the customer directly if they need a phone notification. Until a schedule and team are set up, the owner can confirm one visit at a time. Ordinary previews without storage stay read-only. The Supabase instructions in the operations guide are an alternative setup.
 
 ## Development
 

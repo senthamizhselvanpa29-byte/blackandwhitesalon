@@ -73,6 +73,11 @@ export default function Site({
   const detail = c.content[p]?.[+ta]
   const aboutImage = photos.team ?? photos.front
   const groomImage = services.find((s) => s.group === 'groom' && s.photo)?.photo
+  const weddingMenu = ['bridal', 'hd', 'reception', 'wedding'].flatMap((id) =>
+    services.filter((s) => s.id === id),
+  )
+  const weddingPortrait = weddingMenu.find((s) => s.id === 'hd')?.photo
+  const weddingProfile = looks.find((v) => v.id === 'DOWDMB6DOJP')?.photo
   useEffect(() => {
     const scroll = () => head.current?.classList.toggle('fixed', scrollY > 42)
     const outside = (e: Event) => {
@@ -260,11 +265,16 @@ export default function Site({
               <p>
                 {detail ||
                   t(
-                    'Haircuts, styling and groom makeup in Velippalayam.',
-                    'வெளிப்பாளையத்தில் முடி திருத்தம், சிகை மற்றும் மணமகன் அலங்காரம்.',
+                    'Haircuts, styling and wedding makeup in Velippalayam.',
+                    'வெளிப்பாளையத்தில் முடி திருத்தம், சிகை மற்றும் திருமண அலங்காரம்.',
                   )}
               </p>
               {actions}
+              {weddingMenu.length > 0 && (
+                <a className="weddingShortcut" href="#weddings">
+                  {t('Bridal & HD makeup', 'மணமகள் மற்றும் எச்.டி. மேக்கப்')} <span aria-hidden="true">↓</span>
+                </a>
+              )}
             </div>
           </Showcase>
         ) : (
@@ -278,12 +288,51 @@ export default function Site({
               </div>
               <h1>
                 {p === '/groom-makeup'
-                  ? t('Groom makeup & wedding grooming', 'மணமகன் அலங்காரம்')
+                  ? t('Bridal & HD groom makeup', 'மணமகள் மற்றும் மணமகன் அலங்காரம்')
                   : label(p)}
               </h1>
               {detail && <p>{detail}</p>}
             </div>
           )
+        )}
+        {home && weddingMenu.length > 0 && (
+          <section className="weddingEdit wrap" id="weddings">
+            <div>
+              <small className="kicker">{t('Wedding services', 'திருமணச் சேவைகள்')}</small>
+              <h2>
+                {t('Bridal & HD', 'மணமகள் மற்றும் எச்.டி.')} <em>{t('makeup', 'மேக்கப்')}</em>
+              </h2>
+              <p>
+                {t(
+                  'Choose a service to request a consultation. Tell us your ceremony time and the look you have in mind.',
+                  'ஆலோசனைக்கு ஒரு சேவையைத் தேர்வு செய்யுங்கள். விழா நேரத்தையும் நீங்கள் விரும்பும் அலங்காரத்தையும் குறிப்பிடுங்கள்.',
+                )}
+              </p>
+              {weddingMenu.map((s, i) => (
+                <a key={s.id} href={book + '?service=' + s.id}>
+                  <small>0{i + 1}</small>
+                  {ta ? s.ta : s.name}
+                  <ArrowUpRight size={20} />
+                </a>
+              ))}
+            </div>
+            {weddingPortrait && (
+              <figure>
+                <img
+                  loading="lazy"
+                  src={weddingPortrait}
+                  alt={t('HD groom makeup', 'மணமகன் எச்.டி. மேக்கப்')}
+                />
+                {weddingProfile && (
+                  <img
+                    loading="lazy"
+                    src={weddingProfile}
+                    alt={t('Wedding styling in profile', 'மணமகன் அலங்காரம்')}
+                  />
+                )}
+              </figure>
+            )}
+          </section>
         )}
         {active(c) && (
           <div className="offer">

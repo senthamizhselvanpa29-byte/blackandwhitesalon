@@ -7,7 +7,7 @@ import { reserve } from '../lib/schedule'
 test('the bilingual demo menu supports requests for every new service', () => {
   const c = settings.parse(expandMenu(initial(), true))
   const date = '2030-01-07'
-  assert.equal(c.services.length, 20)
+  assert.equal(c.services.length, 21)
   for (const s of c.services) {
     assert.ok(matchesService(s, s.name))
     assert.ok(matchesService(s, s.ta))
@@ -37,6 +37,7 @@ test('the bilingual demo menu supports requests for every new service', () => {
   assert.deepEqual(search(' HAIR   SPA '), ['spa'])
   assert.deepEqual(search('மீசை'), ['moustache'])
   assert.ok(search('hair color').includes('colour'))
+  assert.ok(search('HD bridal makeup').includes('bridal'))
 })
 
 test('hosted additions start hidden and owner edits survive repeated loads', () => {
