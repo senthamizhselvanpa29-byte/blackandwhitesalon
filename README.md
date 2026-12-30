@@ -22,6 +22,8 @@ The demo uses 61 WebP photographs and stills and four silent MP4 clips from the 
 
 ## Vercel owner demo
 
+Open **Admin → WhatsApp** for message previews and setup. See the [owner instructions](docs/OWNER.md) for the difference between manual sharing and automatic messages.
+
 The salon project uses a production-only private Vercel Blob store in Mumbai. Vercel provides the store ID and short-lived credentials. A high-entropy owner password stays offline. Only its SHA-256 verifier is configured as the production secret `SALON_ADMIN_SHA256`. To rotate it, generate a new 32-byte random password, replace the verifier with the hex digest of the exact password text and redeploy. Existing sessions will no longer work on the new deployment.
 
 Customers select services and a date at `/booking`. Sign in at `/admin`, open Appointments, and choose a request. Enter its length in minutes and select an available time in India. Confirm the appointment. The customer's private tracking link reflects the change. Contact the customer directly if they need a phone notification. Until a schedule and team are set up, the owner can confirm one visit at a time. Ordinary previews without storage stay read-only. The Supabase instructions in the operations guide are an alternative setup.

@@ -148,6 +148,6 @@ export function reserve(
     reminded: false,
   }
 }
-export function clean({ hash, ...b }: Booking) {
+export function clean({ hash, alerts, ...b }: Booking) {
   return b
 }

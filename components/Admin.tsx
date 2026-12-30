@@ -4,7 +4,8 @@ import { api, download } from '@/lib/client'
 import {
   type Config,
   type Group,
-  type PublicBooking as B,
+  type PublicBooking,
+  type Alerts,
   categories,
   canSchedule,
   groups,
@@ -15,6 +16,8 @@ import {
 } from '@/lib/model'
 import { media, post } from '@/lib/media'
 import { drafts } from '@/lib/drafts'
+import { AlertStatus, MessagingPanel, type Messaging } from './Messaging'
+type B = PublicBooking & { alerts?: Alerts }
 const tabs = [
   'Appointments',
   'Schedule',
@@ -24,6 +27,7 @@ const tabs = [
   'Photos',
   'Website',
   'Offers',
+  'WhatsApp',
 ]
 const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 function Field({
@@ -89,9 +93,21 @@ function Appointment({
   const visitMinutes = manual ? Number(length) : undefined
   const action = async (action: string) => {
     try {
-      await api('action', { action, ref: b.ref, date, time, staff, updated: b.updated, visitMinutes })
+      const result = await api('action', {
+        action,
+        ref: b.ref,
+        date,
+        time,
+        staff,
+        updated: b.updated,
+        visitMinutes,
+      })
       refresh()
-      notice('Appointment updated. Contact your customer to let them know.')
+      notice(
+        result.queued
+          ? 'Appointment confirmed. WhatsApp confirmation queued.'
+          : 'Appointment updated. Check the customer’s notification status below.',
+      )
     } catch (e) {
       notice((e as Error).message)
     }
@@ -130,6 +146,17 @@ function Appointment({
       <a href={'tel:+91' + b.phone} className="line">
         Call +91 {b.phone}
       </a>
+      <AlertStatus booking={b} />
+      {active && b.whatsappConsent && (
+        <button
+          className="line"
+          onClick={() =>
+            confirm('Stop WhatsApp confirmations for this appointment?') && action('stopWhatsapp')
+          }
+        >
+          Stop WhatsApp updates
+        </button>
+      )}
       {active && (
         <>
           <div className="fields">
@@ -258,6 +285,7 @@ function csv(rows: B[]) {
   )
 }
 export default function Admin({ local }: { local: boolean }) {
+  const [messaging, setMessaging] = useState<Messaging>()
   const [c, set] = useState<Config>(),
     [rows, list] = useState<B[]>([]),
     [rev, version] = useState(0),
@@ -281,6 +309,7 @@ export default function Admin({ local }: { local: boolean }) {
   }
   const refresh = async (first = false) => {
     const r = await api('dashboard')
+    setMessaging(r.messaging)
     list(r.bookings)
     if (first) {
       set(r.config)
@@ -443,14 +472,16 @@ export default function Admin({ local }: { local: boolean }) {
           </button>
         ))}
       </div>
-      <div className="save between">
-        <span role="status">{message || (dirty ? 'Unsaved changes' : tabs[tab])}</span>
-        {dirty && (
-          <button className="btn" disabled={pending} onClick={save}>
-            Save changes
-          </button>
-        )}
-      </div>
+      {(tab !== 8 || dirty || message) && (
+        <div className="save between">
+          <span role="status">{message || (dirty ? 'Unsaved changes' : tabs[tab])}</span>
+          {dirty && (
+            <button className="btn" disabled={pending} onClick={save}>
+              Save changes
+            </button>
+          )}
+        </div>
+      )}
       {tab === 0 && (
         <>
           <h3 aria-live="polite">
@@ -860,6 +891,7 @@ export default function Admin({ local }: { local: boolean }) {
           ])}
         </>
       )}
+      {tab === 8 && messaging && <MessagingPanel config={messaging} />}
     </main>
   )
 }

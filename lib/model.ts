@@ -119,9 +119,19 @@ export const requestSchema = z.object({
   note: z.string().trim().max(700),
   trap: z.literal(''),
   lang: z.enum(['en', 'ta']),
+  whatsappConsent: z.boolean().optional(),
 })
 export type Input = z.infer<typeof requestSchema>
+export type AlertKind = 'owner' | 'customer'
+export type BookingAlert = {
+  id: string
+  queuedAt: number
+  state: 'queued' | 'sending' | 'accepted' | 'failed' | 'unknown'
+  errorCode?: number
+}
+export type Alerts = Partial<Record<AlertKind, BookingAlert>>
 export type Booking = Omit<Input, 'trap'> & {
+  alerts?: Alerts
   ref: string
   created: number
   updated: number
@@ -133,7 +143,7 @@ export type Booking = Omit<Input, 'trap'> & {
   hold: number
   reminded: boolean
 }
-export type PublicBooking = Omit<Booking, 'hash'>
+export type PublicBooking = Omit<Booking, 'hash' | 'alerts'>
 export function initial(): Config {
   const s = (
     id: string,

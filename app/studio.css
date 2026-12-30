@@ -1630,6 +1630,59 @@ body:has(.salonIntro[open]) :is(.slideProgress, .heroText) {
   font-size: 14px;
   font-weight: 600;
 }
+
+.notifyOpt,
+.alertStatus {
+  line-height: 1.6;
+  margin: 18px 0;
+  font-size: 14px;
+  color: #ddd;
+}
+.notifyOpt input {
+  flex: none;
+}
+.alertStatus .line {
+  margin: 10px 0;
+}
+.messaging {
+  padding-block: 32px;
+  max-width: 1040px;
+}
+.messaging h2 {
+  margin-top: 18px;
+}
+.messaging h3 {
+  font-size: 26px;
+  margin: 16px 0;
+}
+.messaging li {
+  margin: 14px 0;
+  line-height: 1.8;
+}
+.messaging code {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.alertExamples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 24px;
+  margin: 20px 0 38px;
+}
+.alertExamples > * {
+  padding: 14px 24px 20px;
+  border: 1px solid #ffffff38;
+  background: #101010;
+  border-radius: 22px;
+  min-width: 0;
+}
+.alertExamples summary {
+  font-size: 16px;
+}
+.alertExamples p {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
 .weddingShortcut span {
   transition: transform 0.3s;
 }

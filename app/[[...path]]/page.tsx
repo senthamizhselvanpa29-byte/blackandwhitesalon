@@ -8,6 +8,7 @@ import Site from '@/components/Site'
 import Admin from '@/components/Admin'
 import Intro from '@/components/Intro'
 import { portfolio } from '@/lib/portfolio'
+import { sender } from '@/lib/whatsapp'
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ path?: string[] }> }
 const load = cache(config)
@@ -63,7 +64,7 @@ export default async function Page({ params }: Props) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: schema(c, p, ta, g) }} />
       {p === '/' && <Intro ta={ta} />}
-      <Site c={c} p={p} ta={ta} group={g} looks={looks} demo={demo} />
+      <Site c={c} p={p} ta={ta} group={g} looks={looks} demo={demo} autoAlerts={sender().enabled} />
       {ga && p !== '/booking' && (
         <>
           <Script src={'https://www.googletagmanager.com/gtag/js?id=' + ga} />

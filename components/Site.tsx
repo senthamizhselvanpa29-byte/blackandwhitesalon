@@ -38,6 +38,7 @@ export default function Site({
   group,
   looks,
   demo,
+  autoAlerts,
 }: {
   c: Config
   p: string
@@ -45,6 +46,7 @@ export default function Site({
   group?: Group
   looks: Look[]
   demo: boolean
+  autoAlerts: boolean
 }) {
   const t = (en: string, tm: string) => (ta ? tm : en),
     link = (v: string) => url(v, ta)
@@ -374,7 +376,14 @@ export default function Site({
           </section>
         )}
         {(group || p === '/booking' || p === '/pricing') && (
-          <Booking c={c} ta={ta} group={group} book={p === '/booking'} demo={demo} />
+          <Booking
+            c={c}
+            ta={ta}
+            group={group}
+            book={p === '/booking'}
+            demo={demo}
+            autoAlerts={autoAlerts}
+          />
         )}
         {p === '/gallery' && <Gallery c={c} ta={ta} looks={looks} />}
         {p === '/reviews' && reviews}
@@ -412,6 +421,12 @@ export default function Site({
         {p === '/privacy-policy' && (
           <section className="wrap copy section">
             <h2>{t('Your appointment details', 'முன்பதிவு விவரங்கள்')}</h2>
+            <p>
+              {t(
+                'The salon may send the owner your booking reference, services and requested date through WhatsApp. If you opt in, your phone number and appointment details are shared with WhatsApp for confirmations and time changes. You can decline and still book. Contact the salon to stop updates.',
+                'முன்பதிவு எண், சேவைகள் மற்றும் தேதியை சலூன் உரிமையாளருக்கு WhatsApp மூலம் தெரிவிக்கலாம். உங்கள் அனுமதியுடன் முன்பதிவு உறுதி மற்றும் நேர மாற்றங்களுக்கு உங்கள் கைபேசி எண்ணும் பதிவு விவரங்களும் WhatsApp உடன் பகிரப்படும். அனுமதியின்றியும் முன்பதிவு செய்யலாம். அறிவிப்புகளை நிறுத்த சலூனைத் தொடர்பு கொள்ளவும்.',
+              )}
+            </p>
             <p>
               {t(
                 'The salon stores your name, phone, requested services, schedule and notes to handle your visit. Only include details needed for your appointment. Keep your private link safe. Anyone with it can view or change the request.',

@@ -16,12 +16,10 @@ export function message(b: Booking, ta: boolean) {
     t('Hello Raja Black & White Salon,', 'வணக்கம் ராஜா பிளாக் & ஒயிட் சலூன்,'),
     t('I would like to book an appointment.', 'நான் முன்பதிவு செய்ய விரும்புகிறேன்.'),
     b.ref,
-    b.name + ' · ' + b.phone,
     b.items.join(' + '),
     b.date + ' ' + (formatTime(b.time) || t('Time to arrange', 'நேரத்தைத் தெரிவிக்கவும்')),
     b.minutes ? b.minutes + ' min' : '',
     money(b.price, ta),
-    b.note,
     t('Please confirm the time and price. Thank you.', 'நேரம் மற்றும் கட்டணத்தை உறுதி செய்யவும். நன்றி.'),
   ]
     .filter(Boolean)

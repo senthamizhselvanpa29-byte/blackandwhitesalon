@@ -1,4 +1,6 @@
 import { cookies } from 'next/headers'
+import { after } from 'next/server'
+import { claimAlert, deliver, queueAlert, sender, validAlert, type Job } from '@/lib/whatsapp'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { date, settings, requestSchema, clock, type Booking } from '@/lib/model'
@@ -26,6 +28,26 @@ const ids = requestSchema.shape.ids
 const slot = z.object({ ids, date, staff: z.string().max(64) })
 const duration = z.number().int().min(5).max(720).optional()
 const ticket = z.object({ ref: z.string().max(25), token: z.string().length(48) })
+// Only schedule after a successful commit. A failed notification never undoes a booking.
+function dispatch(job?: Job) {
+  if (!job) return
+  after(async () => {
+    try {
+      const booked = await mutate(({ bookings }) => {
+        const b = bookings.find((row) => row.ref === job.ref)
+        return b && claimAlert(b, job) ? b : undefined
+      })
+      if (!booked) return
+      const result = await deliver(booked, job.kind)
+      await mutate(({ bookings }) => {
+        const alert = bookings.find((row) => row.ref === job.ref)?.alerts?.[job.kind]
+        if (alert?.id === job.id && alert.state === 'sending') Object.assign(alert, result)
+      })
+    } catch {
+      console.error('Could not complete WhatsApp notification', job.kind)
+    }
+  })
+}
 export async function POST(req: Request) {
   if (demo) return json({ error: 'The demo does not accept online bookings.' }, 403)
   try {
@@ -101,14 +123,15 @@ export async function POST(req: Request) {
       await rate('phone' + input.phone, 5)
       const ref = 'RBW-' + token().slice(0, 12).toUpperCase(),
         access = token()
-      return json(
-        await mutate((s) => {
-          ensure(s.rev === body.rev, 'Details changed. Refresh and try again.')
-          const b = reserve(s.config, s.bookings, input, ref, sha(access))
-          s.bookings.unshift(b)
-          return { booking: clean(b), token: access }
-        }),
-      )
+      const { booking, job } = await mutate((s) => {
+        ensure(s.rev === body.rev, 'Details changed. Refresh and try again.')
+        const b = reserve(s.config, s.bookings, input, ref, sha(access))
+        const job = queueAlert(b, 'owner', sender().enabled)
+        s.bookings.unshift(b)
+        return { booking: clean(b), job }
+      })
+      dispatch(job)
+      return json({ booking, token: access })
     }
     if (op === 'status' || op === 'cancel' || op === 'move') {
       await rate('status' + ip, 180)
@@ -142,6 +165,7 @@ export async function POST(req: Request) {
               b.hash,
             )
             Object.assign(b, moved, { created: b.created })
+            if (b.alerts) delete b.alerts.customer
           }
           return { booking: clean(b) }
         }),
@@ -150,7 +174,22 @@ export async function POST(req: Request) {
     if (!isAdmin) return json({ error: 'Sign in to continue' }, 401)
     if (op === 'dashboard') {
       const { config, bookings, rev } = await read()
-      return json({ config, bookings: bookings.map(clean), rev })
+      const { ready, enabled, owner, tamil } = sender()
+      // Recover a committed event if a process stopped before it could claim it.
+      if (enabled)
+        for (const b of bookings) {
+          for (const kind of ['owner', 'customer'] as const) {
+            const event = b.alerts?.[kind]
+            if (event?.state === 'queued' && Date.now() - event.queuedAt > 30000 && validAlert(b, kind))
+              dispatch({ ref: b.ref, id: event.id, kind })
+          }
+        }
+      return json({
+        config,
+        bookings: bookings.map((b) => ({ ...clean(b), alerts: b.alerts })),
+        rev,
+        messaging: { ready, enabled, owner, tamil },
+      })
     }
     if (op === 'save') {
       const cfg = settings.parse(body.config)
@@ -179,42 +218,48 @@ export async function POST(req: Request) {
       return json({ ok: true })
     }
     if (op === 'action') {
-      return json(
-        await mutate((s) => {
-          const b = s.bookings.find((x) => x.ref === body.ref)
-          ensure(b && b.updated === body.updated, 'Reload the latest appointment')
-          if (body.action === 'confirm') {
-            ensure(['requested', 'pending', 'confirmed'].includes(b.status), 'Request is closed')
-            const input = requestSchema.parse({
-              ...b,
-              trap: '',
-              date: date.parse(body.date),
-              time: clock.parse(body.time),
-              staff: body.staff,
-            })
-            const fresh = reserve(
-              s.config,
-              s.bookings.filter((o) => o !== b),
-              input,
-              b.ref,
-              b.hash,
-              Date.now(),
-              true,
-              duration.parse(body.visitMinutes),
-            )
-            Object.assign(b, fresh, { created: b.created })
-          } else if (
-            body.action === 'cancel' &&
-            ['requested', 'pending', 'confirmed'].includes(b.status)
+      const { booking, job } = await mutate((s) => {
+        let job: Job | undefined
+        const b = s.bookings.find((x) => x.ref === body.ref)
+        ensure(b && b.updated === body.updated, 'Reload the latest appointment')
+        if (body.action === 'confirm') {
+          ensure(['requested', 'pending', 'confirmed'].includes(b.status), 'Request is closed')
+          const input = requestSchema.parse({
+            ...b,
+            trap: '',
+            date: date.parse(body.date),
+            time: clock.parse(body.time),
+            staff: body.staff,
+          })
+          const fresh = reserve(
+            s.config,
+            s.bookings.filter((o) => o !== b),
+            input,
+            b.ref,
+            b.hash,
+            Date.now(),
+            true,
+            duration.parse(body.visitMinutes),
           )
-            b.status = 'cancelled'
-          else if (body.action === 'done' && b.status === 'confirmed') b.status = 'completed'
-          else if (body.action === 'remind' && b.status === 'confirmed') b.reminded = true
-          else throw new Problem('Invalid action')
-          b.updated = Date.now()
-          return { booking: clean(b) }
-        }),
-      )
+          const changed = b.status !== 'confirmed' || b.date !== fresh.date || b.time !== fresh.time
+          Object.assign(b, fresh, { created: b.created })
+          if (changed) {
+            if (b.alerts) delete b.alerts.customer
+            job = queueAlert(b, 'customer', sender().enabled)
+          }
+        } else if (body.action === 'stopWhatsapp') {
+          b.whatsappConsent = false
+          if (b.alerts?.customer?.state === 'queued') delete b.alerts.customer
+        } else if (body.action === 'cancel' && ['requested', 'pending', 'confirmed'].includes(b.status))
+          b.status = 'cancelled'
+        else if (body.action === 'done' && b.status === 'confirmed') b.status = 'completed'
+        else if (body.action === 'remind' && b.status === 'confirmed') b.reminded = true
+        else throw new Problem('Invalid action')
+        b.updated = Math.max(Date.now(), body.updated + 1)
+        return { booking: clean(b), job }
+      })
+      dispatch(job)
+      return json({ booking, queued: !!job })
     }
     return json({ error: 'Unknown action' }, 400)
   } catch (e) {

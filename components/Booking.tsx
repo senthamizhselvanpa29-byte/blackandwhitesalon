@@ -28,12 +28,14 @@ export default function Booking({
   group,
   book,
   demo,
+  autoAlerts,
 }: {
   c: Config
   ta: boolean
   group?: Group
   book: boolean
   demo: boolean
+  autoAlerts: boolean
 }) {
   const t = (en: string, tm: string) => (ta ? tm : en)
   const [query, search] = useState(''),
@@ -74,7 +76,7 @@ export default function Booking({
       {playing ? t('Pause photos', 'நிறுத்து') : t('Play photos', 'இயக்கு')}
     </button>
   )
-  const [data, form] = useState({ name: '', phone: '', note: '', trap: '' })
+  const [data, form] = useState({ name: '', phone: '', note: '', trap: '', whatsappConsent: false })
   const label = (status: PublicBooking['status']) =>
     ({
       confirmed: t('Confirmed', 'உறுதி செய்யப்பட்டது'),
@@ -311,19 +313,24 @@ export default function Booking({
             </p>
           )}
           <div className="actions">
-            {c.whatsapp && ['pending', 'requested'].includes(booking.status) && (
-              <a
-                className="btn"
-                target="_blank"
-                rel="noreferrer"
-                href={
-                  'https://wa.me/91' + c.whatsapp + '?text=' + encodeURIComponent(message(booking, ta))
-                }
-              >
-                <Whatsapp />
-                WhatsApp
-              </a>
-            )}
+            {!autoAlerts &&
+              (c.whatsapp || c.phone === '8098849050') &&
+              ['pending', 'requested'].includes(booking.status) && (
+                <a
+                  className="btn"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={
+                    'https://wa.me/91' +
+                    (c.whatsapp || c.phone) +
+                    '?text=' +
+                    encodeURIComponent(message(booking, ta))
+                  }
+                >
+                  <Whatsapp />
+                  {t('Share request on WhatsApp', 'WhatsApp மூலம் கோரிக்கையைப் பகிரவும்')}
+                </a>
+              )}
             {contact}
             <button
               className="line"
@@ -588,7 +595,7 @@ export default function Booking({
                       onChange={(e) => {
                         let v = e.target.value.replace(/\D/g, '')
                         if (v.length > 10) v = v.replace(/^(91|0)/, '')
-                        form({ ...data, phone: v.slice(0, 10) })
+                        form({ ...data, phone: v.slice(0, 10), whatsappConsent: false })
                       }}
                     />
                   </label>
@@ -599,6 +606,17 @@ export default function Booking({
                       value={data.note}
                       onChange={(e) => form({ ...data, note: e.target.value })}
                     />
+                  </label>
+                  <label className="tick notifyOpt">
+                    <input
+                      type="checkbox"
+                      checked={data.whatsappConsent}
+                      onChange={(e) => form({ ...data, whatsappConsent: e.target.checked })}
+                    />
+                    {t(
+                      'Allow Raja Black & White to send appointment confirmations and time changes to this number on WhatsApp (optional).',
+                      'முன்பதிவு உறுதி மற்றும் நேர மாற்றங்களை இந்த எண்ணுக்கு WhatsApp மூலம் அனுப்ப ராஜா பிளாக் & ஒயிட் சலூனுக்கு அனுமதி அளிக்கிறேன் (விருப்பம்).',
+                    )}
                   </label>
                   <input
                     hidden
@@ -619,6 +637,12 @@ export default function Booking({
                     {date} {formatTime(time)} {allowed.find((p) => p.id === staff)?.name}
                     <br />
                     {data.note}
+                    {data.whatsappConsent && (
+                      <>
+                        <br />
+                        {t('WhatsApp updates allowed', 'WhatsApp அறிவிப்புகளுக்கு அனுமதி அளிக்கப்பட்டது')}
+                      </>
+                    )}
                   </p>
                   <p>
                     {t(
