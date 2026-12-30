@@ -9,3 +9,5 @@ node_modules/
 design/
 *.log
 next-env.d.ts
+salon-photos/
+reference/

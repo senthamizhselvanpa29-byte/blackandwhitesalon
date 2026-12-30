@@ -18,7 +18,11 @@ There are 15 active customer pages per language. Hair colouring and skin care ea
 
 The site uses the [salon Instagram](https://www.instagram.com/rajablackandwhite_salon/) emblem and the business's interior and entrance photos from [Google Maps](https://www.google.com/maps?cid=17840528123972273185). The call number also appears in the [groom makeup Reel](https://www.instagram.com/rajablackandwhite_salon/reel/DHlITFmirmt/). The Google listing showed 4.9 stars from 534 reviews on 29 December 2026. This is a dated snapshot and should be rechecked before launch.
 
-The local gallery has five Instagram photo embeds and eight Reel links. A visitor can use the direct links if Instagram restricts a post. The hosted site only shows the storefront Reel and customer posts the owner clears. Customer imagery requires permission. The salon and creators retain rights to their media.
+The demo uses 61 WebP photographs and stills and four silent MP4 clips from the salon. These files are public in `public/portfolio` and indexed in `lib/demo-files.json`. Keep private originals out of this directory. The salon and creators retain rights to their media.
+
+## Vercel owner demo
+
+With no Supabase settings and `PUBLISHED` unset or false, Vercel renders a read-only preview in both languages. Visitors can explore 20 services, choose a preferred date and call the salon. The preview collects no booking details, disables administration and requests that search engines skip indexing. For live appointments, configure the database and owner credentials using the operations guide. Review public assets and service availability with the owner before launch.
 
 ## Development
 

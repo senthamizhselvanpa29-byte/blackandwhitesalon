@@ -7,3 +7,5 @@ design
 *.tsbuildinfo
 node_modules
 .git
+salon-photos/
+reference/

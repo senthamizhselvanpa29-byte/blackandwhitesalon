@@ -1,3 +1,4 @@
+html, body { background: #080808; }
 .salonIntro {
   position:fixed; inset:0; margin:0; border:0; padding:0;
   width:100%; height:100%; max-width:none; max-height:none;
@@ -95,7 +96,7 @@ button:not(:disabled):hover {
   color: #aaa;
 }
 :focus-visible {
-  outline: 3px solid #9bd8ff;
+  outline: 3px solid #aaa;
   outline-offset: 4px;
 }
 h1,
@@ -294,8 +295,7 @@ header.opened {
   display: block;
   padding: 9px 0;
 }
-.top .hamb,
-.dock {
+.top .hamb {
   display: none;
 }
 .hero {
@@ -314,7 +314,7 @@ header.opened {
   width: 57%;
   height: 100%;
   object-position: 50% 51%;
-  filter: grayscale(1) contrast(1.13) brightness(0.77);
+  filter: contrast(1.13) brightness(0.77);
 }
 .hero:before {
   content: '';
@@ -405,7 +405,6 @@ header.opened {
 .map {
   width: 100%;
   height: clamp(390px, 39vw, 670px);
-  filter: grayscale(1);
   object-position: 50% 45%;
 }
 .portrait img {
@@ -458,7 +457,6 @@ header.opened {
 .tiles img {
   width: 100%;
   aspect-ratio: 36/23;
-  filter: grayscale(1);
 }
 .tiles .between {
   padding-top: 22px;
@@ -541,7 +539,7 @@ blockquote {
   width: 100%;
   height: 100%;
   z-index: -1;
-  filter: grayscale(1) brightness(0.42);
+  filter: brightness(0.42);
   transition: transform 0.7s ease;
 }
 .reel:hover img {
@@ -737,7 +735,7 @@ label {
   margin-bottom: 24px;
 }
 .cart p,
-.service span span {
+.serviceCopy > span {
   font-size: 15px;
 }
 .selected,
@@ -753,18 +751,14 @@ label {
   align-items: center;
   padding: 24px 0;
 }
-.service img {
-  width: 18%;
-  aspect-ratio: 4/5;
-}
-.service > span {
+.serviceCopy {
   flex: 1;
 }
 .service strong {
   font-size: 21px;
   font-weight: 650;
 }
-.service span span {
+.serviceCopy > span {
   display: block;
   color: #bbb;
   white-space: pre-line;
@@ -807,7 +801,10 @@ label {
   margin: 14px 0;
 }
 .error {
-  color: #ffc3ae;
+  color: #fff;
+  border-inline-start: 3px solid currentColor;
+  padding-inline-start: 12px;
+  font-weight: 650;
 }
 .offer {
   background: #eee;
@@ -966,9 +963,6 @@ label {
   :root {
     --head: 72px;
   }
-  body {
-    padding-bottom: calc(66px + env(safe-area-inset-bottom));
-  }
   .brand {
     font-size: 18px;
     letter-spacing: 0;
@@ -1002,7 +996,7 @@ label {
     width: 100%;
     height: 82%;
     object-position: 50% 52%;
-    filter: grayscale(1) contrast(1.12) brightness(0.87);
+    filter: contrast(1.12) brightness(0.87);
   }
   .hero:before {
     background: linear-gradient(
@@ -1050,32 +1044,6 @@ label {
   .btn {
     font-size: 14px;
     padding: 13px 17px;
-  }
-  .dock {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    position: fixed;
-    bottom: 0;
-    inset-inline: 0;
-    z-index: 11;
-    background: #090909fc;
-    border-top: 1px solid #555;
-    padding: 10px 1% calc(7px + env(safe-area-inset-bottom));
-    min-height: 66px;
-  }
-  .dock a {
-    display: grid;
-    justify-items: center;
-    gap: 5px;
-    align-content: center;
-    font-size: 11px;
-  }
-  .dock svg {
-    width: 21px;
-    height: 21px;
-  }
-  .dock a:nth-child(3) {
-    font-weight: 800;
   }
   .split,
   .cartLayout,
@@ -1208,7 +1176,6 @@ label {
   min-height: 330px;
   max-height: 650px;
   object-position: 50% 40%;
-  filter: grayscale(1);
 }
 .film a {
   display: grid;
@@ -1307,4 +1274,86 @@ label {
   .hero .back {
     object-position: 50% 58%;
   }
+}
+@media (min-width: 801px) {
+  .wedding .split.withGroom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .masonry:has(> button:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .masonry:has(> button:nth-child(2):last-child) img { aspect-ratio: 4 / 3; }
+  .tiles:has(> a:nth-child(4):last-child) h3:lang(en) { font-size: clamp(23px, 2.25vw, 39px); }
+  .tiles .between { align-items: baseline; }
+  .tiles .between svg { align-self: flex-start; margin-top: .35rem; }
+}
+.masonry img { aspect-ratio: 4 / 5; }
+.tiles a { min-width: 0; }
+.tiles h3 { overflow-wrap: anywhere; }
+.tiles img { margin-top: 14px; }
+.section > .between + .chip, .masonry + .viewer + .chip { margin-top: 1rem; }
+.tiles a:hover .between svg { transform: translate(2px,-2px); }
+.tiles .between svg { transition: transform .25s; }
+@media (max-width: 800px) {
+  .top .hamb { min-width: 44px; min-height: 44px; justify-content: end; }
+}
+
+/* ---- audit fixes ---- */
+.hamb svg { pointer-events: none; }
+.salonIntro:focus-visible { outline: none; }
+.divider.seen svg { animation: cut 2.2s ease-in-out 2 alternate; }
+.masonry {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  margin-top: 2rem;
+}
+.masonry button { margin: 0; }
+.masonry + .chip { margin-top: 1rem; }
+main > h1 + .btn { margin-top: 24px; }
+@media (min-width: 801px) {
+  .tiles:has(> a:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+  :lang(ta) .hero h1 { line-height: 1.35; }
+  .masonry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---- new look ---- */
+.hero .back { filter: brightness(0.82); }
+.portrait img, .tiles img, .reel img { filter: none; }
+.map { filter: none; }
+.section { padding-block: clamp(40px, 5vw, 80px); }
+.wedding .split { grid-template-columns: 1fr; }
+.film { grid-template-columns: 1fr; }
+.tiles a { padding-bottom: 8px; }
+.tiles .between { padding-top: 14px; }
+.crumb { word-spacing: normal; }
+.kicker, .tiles small { font-size: 13px; }
+.foot > div > a { font-size: 15px; }
+.bottom { font-size: 13px; }
+@media (max-width: 800px) {
+  .brand small { font-size: 9px; letter-spacing: 0.25em; }
+  .kicker { font-size: 12px; }
+  .dock a { font-size: 12px; }
+}
+@media (max-width: 600px) {
+  .section { padding-block: 36px; }
+}
+@media (max-width: 360px) {
+  .brand small { font-size: 8px; letter-spacing: 0.15em; }
+  .dock a { font-size: 11px; }
+}
+@media (max-width: 360px) {
+  .kicker { font-size: 11px; letter-spacing: 0.12em; }
+}
+
+/* ---- opening animation cover ---- */
+html.intro-pending body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #080808;
+  animation: coverOff 0s 4s forwards;
+}
+@keyframes coverOff {
+  to { visibility: hidden; }
 }

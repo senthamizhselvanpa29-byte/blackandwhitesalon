@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 38 38">
+  <defs>
+    <path id="arm" d="M0 0 Q-5 -2.2 -18 -.3 Q-14 1.8 0 1 L8 4.6 M0 0 L8 4.6 M16 6 A4.3 4.3 0 1 1 7.4 6 A4.3 4.3 0 1 1 16 6Z"/>
+  </defs>
+  <g transform="translate(17.6 17.6) rotate(45)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#101010" stroke-width="3.9">
+      <use href="#arm" transform="rotate(19)"/>
+      <use href="#arm" transform="scale(1 -1) rotate(19)"/>
+    </g>
+    <g stroke="#fff" stroke-width="1.8">
+      <use href="#arm" transform="rotate(19)"/>
+      <use href="#arm" transform="scale(1 -1) rotate(19)"/>
+    </g>
+    <circle r="2.2" fill="#fff" stroke="#171717" stroke-width="1.2"/>
+  </g>
+</svg>

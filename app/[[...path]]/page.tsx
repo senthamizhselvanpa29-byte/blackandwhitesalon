@@ -1,12 +1,13 @@
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import Script from 'next/script'
-import { config, local, secret } from '@/lib/store'
+import { config, demo, local, secret } from '@/lib/store'
 import { decode, base, published, url, eligible, name, schema } from '@/lib/site'
 import { categories, routeFor, pages } from '@/lib/model'
 import Site from '@/components/Site'
 import Admin from '@/components/Admin'
 import Intro from '@/components/Intro'
+import { portfolio } from '@/lib/portfolio'
 export const dynamic = 'force-dynamic'
 type Props = { params: Promise<{ path?: string[] }> }
 const load = cache(config)
@@ -47,6 +48,7 @@ export async function generateMetadata({ params }: Props) {
 export default async function Page({ params }: Props) {
   const { p, ta } = decode((await params).path)
   if (p === '/admin') {
+    if (demo) notFound()
     if (local) secret()
     return <Admin local={local} />
   }
@@ -54,13 +56,14 @@ export default async function Page({ params }: Props) {
   if (!eligible(p, c)) notFound()
   c.services = c.services.filter((v) => v.visible)
   c.blocks = []
+  const looks = portfolio(c)
   const g = categories.find((g) => routeFor(g) === p)
   const ga = published && process.env.GA_ID?.match(/^G-[A-Z0-9]+$/)?.[0]
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: schema(c, p, ta, g) }} />
       {p === '/' && <Intro ta={ta} />}
-      <Site c={c} p={p} ta={ta} group={g} preview={local} />
+      <Site c={c} p={p} ta={ta} group={g} looks={looks} demo={demo} />
       {ga && p !== '/booking' && (
         <>
           <Script src={'https://www.googletagmanager.com/gtag/js?id=' + ga} />

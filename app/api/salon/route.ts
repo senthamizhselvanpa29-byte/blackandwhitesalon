@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { date, settings, requestSchema, clock, type Booking } from '@/lib/model'
 import { ensure, Problem, reserve, availability, clean } from '@/lib/schedule'
-import { read, mutate, admin, local, secret, session, sha, token, rate, same, file } from '@/lib/store'
+import { read, mutate, admin, demo, local, secret, session, sha, token, rate, same, file } from '@/lib/store'
 import sharp from 'sharp'
 const json = (v: unknown, status = 200) =>
   Response.json(v, { status, headers: { 'Cache-Control': 'private, no-store' } })
@@ -11,6 +11,7 @@ const ids = requestSchema.shape.ids
 const slot = z.object({ ids, date, staff: z.string().max(64) })
 const ticket = z.object({ ref: z.string().max(25), token: z.string().length(48) })
 export async function POST(req: Request) {
+  if (demo) return json({ error: 'The demo does not accept online bookings.' }, 403)
   try {
     const host = new URL(req.url)
     const origin = new URL(req.headers.get('origin') || 'about:blank')

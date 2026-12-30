@@ -46,7 +46,7 @@ export const serviceSchema = z.object({
   visible: z.boolean(),
   package: z.boolean(),
 })
-export type Service = z.infer<typeof serviceSchema>
+export type Service = z.infer<typeof serviceSchema> & { slides?: string[] }
 const phone = z.string().regex(/^[6-9]\d{9}$/)
 const shift = z
   .object({ from: clock, to: clock, closed: z.boolean() })
@@ -84,6 +84,7 @@ export const settings = z
       z.object({ date, from: clock, to: clock, staff: z.string().max(64) }).refine((v) => v.from < v.to),
     ),
     services: z.array(serviceSchema).max(150),
+    menuVersion: z.number().int().optional(),
     offer: copy,
     offerTa: copy,
     discount: z.number().int().min(0).max(100),
@@ -107,7 +108,7 @@ export const settings = z
       new Set(c.staff.map((s) => s.id)).size === c.staff.length &&
       new Set(c.services.map((s) => s.id)).size === c.services.length,
   )
-export type Config = z.infer<typeof settings>
+export type Config = Omit<z.infer<typeof settings>, 'services'> & { services: Service[] }
 export const requestSchema = z.object({
   name: label.min(2),
   phone,

@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { type Booking, type Config, initial } from './model'
 import { expire, ensure } from './schedule'
+import { expandMenu } from './catalog'
 type Db = { config: Config; bookings: Booking[]; version: number; rev: number }
 // Runtime data lives outside the deployment and must never be bundled.
 const dir = path.join(/* turbopackIgnore: true */ process.cwd(), process.env.SALON_TEST === '1' ? '.tools/test-db' : '.local')
@@ -14,6 +15,8 @@ const cloud =
     ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
     : null
 export const local = !cloud && !url && !key && !process.env.VERCEL && process.env.PUBLISHED !== 'true'
+// The public owner preview is read-only. Never fall back to a demo on a configured live site.
+export const demo = !!process.env.VERCEL && !url && !key && process.env.PUBLISHED !== 'true'
 function sqlite() {
   ensure(local, 'Database needs configuration')
   fs.mkdirSync(dir, { recursive: true })
@@ -42,6 +45,7 @@ export async function read(): Promise<Db> {
       db.close()
     }
   }
+  expandMenu(state.config, local)
   state.bookings.forEach((b) => expire(b, Date.now()))
   return state
 }
@@ -70,6 +74,7 @@ export async function mutate<T>(change: (state: Db) => T) {
   throw Error('Please retry')
 }
 export async function config() {
+  if (demo) return expandMenu(initial(), true)
   if (cloud) {
     const { data, error } = await cloud.from('salon_settings').select('config').eq('id', 1).single()
     if (error) throw Error('Configuration unavailable')

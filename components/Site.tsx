@@ -2,7 +2,6 @@
 import { useState, useRef, useEffect } from 'react'
 import {
   ArrowUpRight,
-  ArrowDown,
   MapPin,
   Phone,
   Menu,
@@ -11,19 +10,13 @@ import {
   Scissors,
   CalendarDays,
   House,
-  ChevronDown,
-  ArrowRight,
   Plus,
 } from 'lucide-react'
 import {
   type Config,
   type Group,
-  groups,
-  categories,
-  routeFor,
   showGroup,
   pages,
-  instagram,
   maps,
   formatTime,
   active,
@@ -31,64 +24,72 @@ import {
   today,
 } from '@/lib/model'
 import { url, faq, name } from '@/lib/site'
+import { photos } from '@/lib/photos'
 import { Gallery } from './Gallery'
-import { Tool, Whatsapp } from './Art'
+import { Whatsapp } from './Art'
 import Booking from './Booking'
-import Ritual from './Ritual'
+import { Showcase } from './Showcase'
+import { Services } from './Services'
+import type { Look } from '@/lib/portfolio'
 export default function Site({
   c,
   p,
   ta,
   group,
-  preview,
+  looks,
+  demo,
 }: {
   c: Config
   p: string
   ta: boolean
   group?: Group
-  preview: boolean
+  looks: Look[]
+  demo: boolean
 }) {
   const t = (en: string, tm: string) => (ta ? tm : en),
     link = (v: string) => url(v, ta)
-  const [menu, open] = useState(false),
-    [drop, toggle] = useState(false)
+  const [menu, open] = useState(false)
   const services = c.services,
-    available = categories.filter((k) => showGroup(c, k)),
     home = p === '/',
     groom = showGroup(c, 'groom')
   const head = useRef<HTMLElement>(null),
     trigger = useRef<HTMLButtonElement>(null)
   const label = (v: string) => pages[v][+ta]
   const call = 'tel:+91' + c.phone,
-    book = link('/booking'),
-    wa = c.whatsapp ? 'https://wa.me/91' + c.whatsapp : call
-  const top = ['/gallery', ...(groom ? ['/groom-makeup'] : []), '/pricing', '/contact']
+    book = link('/booking')
+  const top = [
+    '/services',
+    '/gallery',
+    ...(groom ? ['/groom-makeup'] : []),
+    '/pricing',
+    '/about',
+    '/contact',
+  ]
   const nav = (v: string) => (
     <a key={v} href={link(v)} aria-current={p === v ? 'page' : undefined}>
       {label(v)}
     </a>
   )
   const detail = c.content[p]?.[+ta]
-  const onHome = (v: string) => home || p === v
+  const aboutImage = photos.team ?? photos.front
+  const groomImage = services.find((s) => s.group === 'groom' && s.photo)?.photo
   useEffect(() => {
     const scroll = () => head.current?.classList.toggle('fixed', scrollY > 42)
     const outside = (e: Event) => {
       if (!head.current?.contains(e.target as Node)) {
         open(false)
-        toggle(false)
       }
     }
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         open(false)
-        toggle(false)
-        trigger.current?.focus()
+        if (menu) trigger.current?.focus()
       }
     }
     const observer = new IntersectionObserver((entries) =>
       entries.forEach((e) => e.target.classList.toggle('seen', e.isIntersecting)),
     )
-    document.querySelectorAll('.tool,.divider,.portrait,.ritual').forEach((el) => observer.observe(el))
+    document.querySelectorAll('.divider,.portrait').forEach((el) => observer.observe(el))
     scroll()
     window.addEventListener('scroll', scroll, { passive: true })
     document.addEventListener('click', outside)
@@ -99,7 +100,7 @@ export default function Site({
       document.removeEventListener('click', outside)
       document.removeEventListener('keydown', esc)
     }
-  }, [])
+  }, [menu])
   const brand = (
     <a className="brand" href={link('/')} aria-label={name}>
       <img src="/logo.jpg" width="60" height="60" alt="" />
@@ -137,58 +138,19 @@ export default function Site({
       </a>
     </div>
   )
-  const serviceSection = (
-    <section className="wrap section" id="services">
-      <div className="between">
-        {home ? (
-          <h2>{t('Our services', 'சேவைகள்')}</h2>
-        ) : (
-          <p>{t('Select a service to see the details.', 'விவரங்களுக்கு சேவையைத் தேர்வு செய்யவும்.')}</p>
-        )}
-        <a className="line" href={link('/pricing')}>
-          {label('/pricing')} <ArrowUpRight />
-        </a>
-      </div>
-      <div className="tiles">
-        {available
-          .filter((g) => !home || g !== 'groom')
-          .map((g, i) => (
-            <a key={g} href={link(routeFor(g))}>
-              <small>0{i + 1}</small>
-              {services.find((s) => s.group === g && s.photo) ? (
-                <img loading="lazy" alt="" src={services.find((s) => s.group === g && s.photo)!.photo} />
-              ) : (
-                <Tool g={g} />
-              )}
-              <div className="between">
-                <h3>{groups[g][+ta]}</h3>
-                <ArrowUpRight />
-              </div>
-            </a>
-          ))}
-      </div>
-    </section>
-  )
   const about = (
     <section id="about" className="light">
-      <div className="wrap split section">
-        <figure className="portrait">
-          <img
-            src="/outside.webp"
-            loading="lazy"
-            alt={t(
-              'Black & White Salon sign on Public Office Road',
-              'பப்ளிக் ஆபீஸ் சாலையில் சலூனின் பெயர்ப் பலகை',
-            )}
-          />
-        </figure>
+      <div className={aboutImage ? 'wrap split section' : 'wrap section'}>
+        {aboutImage && (
+          <figure className={photos.team ? 'portrait' : 'signboard'}>
+            <img src={aboutImage.photo} alt={t(aboutImage.caption, aboutImage.ta)} />
+          </figure>
+        )}
         <div>
           <small className="kicker">{t('Velippalayam', 'வெளிப்பாளையம்')}</small>
           <h2>{t('Behind the chair', 'எங்கள் சலூன்')}</h2>
           <p>{ta ? c.aboutTa : c.about}</p>
-          <a className="line" href={home ? link('/about') : book}>
-            {home ? t('About the salon', 'எங்களைப் பற்றி') : label('/booking')} <ArrowUpRight />
-          </a>
+          {actions}
         </div>
       </div>
     </section>
@@ -201,7 +163,7 @@ export default function Site({
           {t('“Good saloon with awesome atmosphere”', '“அருமையான சூழலுடன் கூடிய நல்ல சலூன்”')}
         </blockquote>
         <p>{t('Google review', 'கூகுள் விமர்சனம் · தமிழாக்கம்')}</p>
-        <a href={home ? link('/reviews') : maps} className="line">
+        <a href={maps} className="line">
           {t('Read Google reviews', 'விமர்சனங்களைப் படிக்க')} <ArrowUpRight />
         </a>
       </div>
@@ -250,25 +212,14 @@ export default function Site({
   return (
     <>
       <a href="#main" className="skip">
-        Skip to content
+        {t('Skip to content', 'உள்ளடக்கத்திற்குச் செல்ல')}
       </a>
       <header ref={head} className={(!home ? 'solid ' : '') + (menu ? 'opened' : '')}>
         <div className="top wrap">
           {brand}
           <nav className={menu ? 'expand' : ''}>
-            <div className="drop">
-              <button ref={trigger} aria-expanded={drop} onClick={() => toggle(!drop)}>
-                {label('/services')} <ChevronDown size={15} />
-              </button>
-              {drop && (
-                <div className="options">
-                  {nav('/services')}
-                  {available.map((g) => nav(routeFor(g)))}
-                </div>
-              )}
-            </div>
             {top.map(nav)}
-            {menu && ['/about', '/reviews', '/faq'].map(nav)}
+            {menu && ['/reviews', '/faq'].map(nav)}
           </nav>
           <div className="right">
             <a
@@ -283,24 +234,21 @@ export default function Site({
               {t('Book Now', 'முன்பதிவு')}
               <ArrowUpRight size={16} />
             </a>
-            <button className="hamb" aria-label="Menu" aria-expanded={menu} onClick={() => open(!menu)}>
+            <button
+              className="hamb"
+              ref={trigger}
+              aria-label={t('Menu', 'பட்டி')}
+              aria-expanded={menu}
+              onClick={() => open(!menu)}
+            >
               {menu ? <X /> : <Menu />}
             </button>
           </div>
         </div>
       </header>
-      <main id="main">
+      <main id="main" className={home ? 'landing' : undefined}>
         {home ? (
-          <section className="hero">
-            <img
-              className="back"
-              src={c.banner || '/interior.webp'}
-              fetchPriority="high"
-              alt={t(
-                'Styling chair and mirror at Raja Black & White Salon',
-                'ராஜா பிளாக் & ஒயிட் சலூனில் உள்ள நாற்காலியும் கண்ணாடியும்',
-              )}
-            />
+          <Showcase c={c} ta={ta} looks={looks} rating={rating}>
             <div className="heroText wrap">
               <small className="kicker">
                 {t('Nagapattinam  /  Tamil Nadu', 'நாகப்பட்டினம்  /  தமிழ்நாடு')}
@@ -318,48 +266,35 @@ export default function Site({
               </p>
               {actions}
             </div>
-            <div className="heroBottom wrap">
-              {rating}
-              <a href="#about" className="inline">
-                <ArrowDown size={16} />
-                {t('Scroll', 'கீழே')}
-              </a>
-              {directions}
-            </div>
-          </section>
+          </Showcase>
         ) : (
-          <div className="intro wrap">
-            <div className="crumb">
-              {nav('/')} / {group && <>{nav('/services')} / </>}
-              {label(p)}
+          p !== '/services' && (
+            <div
+              className={'intro wrap' + (p === '/gallery' || p === '/booking' ? ' compactIntro' : '')}
+            >
+              <div className="crumb">
+                {nav('/')} / {group && <>{nav('/services')} / </>}
+                {label(p)}
+              </div>
+              <h1>
+                {p === '/groom-makeup'
+                  ? t('Groom makeup & wedding grooming', 'மணமகன் அலங்காரம்')
+                  : label(p)}
+              </h1>
+              {detail && <p>{detail}</p>}
             </div>
-            <h1>
-              {p === '/groom-makeup' ? t('Groom makeup & wedding grooming', 'மணமகன் அலங்காரம்') : label(p)}
-            </h1>
-            {detail && <p>{detail}</p>}
-          </div>
+          )
         )}
         {active(c) && (
           <div className="offer">
             {ta ? c.offerTa : c.offer} · {c.discount}% · {c.until}
           </div>
         )}
-        {onHome('/about') && about}
-        {p === '/about' && (
-          <div className="wrap">
-            <Ritual />
-            {actions}
-          </div>
-        )}
-        {home && (
-          <div className="divider">
-            <Scissors size={25} />
-          </div>
-        )}
-        {onHome('/services') && serviceSection}
-        {onHome('/groom-makeup') && groom && (
+        {p === '/about' && about}
+        {p === '/services' && <Services services={services} ta={ta} detail={detail} />}
+        {p === '/groom-makeup' && groom && (
           <section className="wedding">
-            <div className="wrap split section">
+            <div className={'wrap split section' + (groomImage ? ' withGroom' : '')}>
               <div>
                 <small className="kicker">{t('Weddings', 'திருமணம்')}</small>
                 <h2>{t('Ready for the big day', 'திருமண நாளுக்குத் தயார்')}</h2>
@@ -369,31 +304,32 @@ export default function Site({
                     'உங்கள் உடையின் நிறம், விரும்பும் தோற்றம் ஆகியவற்றைப் பகிருங்கள். எச்.டி. மேக்கப் மற்றும் தயாராகத் தேவைப்படும் நேரத்தைப் பற்றி கேளுங்கள்.',
                   )}
                 </p>
-                <a className="line" href={home ? link('/groom-makeup') : book + '?service=hd'}>
-                  {home ? label('/groom-makeup') : t('Request a consultation', 'ஆலோசனை பெற')}
+                <a
+                  className="line"
+                  href={
+                    book +
+                    '?service=' +
+                    encodeURIComponent(services.find((s) => s.group === 'groom')!.id)
+                  }
+                >
+                  {t('Request a consultation', 'ஆலோசனை பெற')}
                   <ArrowUpRight />
                 </a>
               </div>
-              <Tool g="groom" />
+              {groomImage && (
+                <figure className="portrait">
+                  <img loading="lazy" src={groomImage} alt={label('/groom-makeup')} />
+                </figure>
+              )}
             </div>
           </section>
         )}
         {(group || p === '/booking' || p === '/pricing') && (
-          <Booking c={c} ta={ta} group={group} book={p === '/booking'} />
+          <Booking c={c} ta={ta} group={group} book={p === '/booking'} demo={demo} />
         )}
-        {onHome('/gallery') && (
-          <section className="wrap section">
-            <div className="between">
-              <h2>{t('From the salon', 'எங்கள் படைப்புகள்')}</h2>
-              <a className="line" href={home ? link('/gallery') : instagram}>
-                {home ? label('/gallery') : 'Instagram'} <ArrowUpRight />
-              </a>
-            </div>
-            <Gallery c={c} ta={ta} preview={preview} home={home} />
-          </section>
-        )}
-        {onHome('/reviews') && reviews}
-        {onHome('/contact') && place}
+        {p === '/gallery' && <Gallery c={c} ta={ta} looks={looks} />}
+        {p === '/reviews' && reviews}
+        {p === '/contact' && place}
         {p === '/faq' && (
           <div className="wrap section copy">
             {faq(c, ta).map(([q, a]) => (
@@ -443,46 +379,51 @@ export default function Site({
           </section>
         )}
       </main>
-      <footer>
-        <div className="wrap">
-          <div className="foot">
-            {brand}
-            <div>{['/about', '/services', '/pricing', '/gallery', '/reviews'].map(nav)}</div>
-            <div>{['/booking', '/contact', '/faq', '/privacy-policy', '/terms'].map(nav)}</div>
-            <div>
-              <a href={instagram}>Instagram ↗</a>
-              <a href="https://www.facebook.com/103231545795731">Facebook ↗</a>
-              <a href="https://youtube.com/channel/UCecEBNoQdJQOw18WSTGIuXQ">YouTube ↗</a>
-              <a href={call}>+91 {c.phone}</a>
-              {directions}
+      {!home && (
+        <footer>
+          <div className="wrap">
+            <div className="foot">
+              {brand}
+              <div>{['/about', '/services', '/pricing', '/reviews'].map(nav)}</div>
+              <div>{['/booking', '/contact', '/faq', '/privacy-policy', '/terms'].map(nav)}</div>
+              <div>
+                {nav('/gallery')}
+                <a href="https://www.facebook.com/103231545795731">Facebook ↗</a>
+                <a href="https://youtube.com/channel/UCecEBNoQdJQOw18WSTGIuXQ">YouTube ↗</a>
+                <a href={call}>+91 {c.phone}</a>
+                {directions}
+              </div>
+            </div>
+            <div className="between bottom">
+              <span>
+                © {new Date().getFullYear()} {name}
+              </span>
+              <a href={link('/admin')}>{t('Staff login', 'ஊழியர் உள்நுழைவு')}</a>
             </div>
           </div>
-          <div className="between bottom">
-            <span>
-              © {new Date().getFullYear()} {name}
-            </span>
-            <a href={link('/admin')}>{t('Staff login', 'ஊழியர் உள்நுழைவு')}</a>
-          </div>
-        </div>
-      </footer>
-      <nav className="dock">
-        <a href={link('/')}>
+        </footer>
+      )}
+      <nav className="dock" aria-label={t('Quick links', 'விரைவு இணைப்புகள்')}>
+        <a href={link('/')} aria-current={home ? 'page' : undefined}>
           <House />
           {label('/')}
         </a>
-        <a href={link('/services')}>
+        <a
+          href={link('/services')}
+          aria-current={p === '/services' ? 'page' : group ? 'location' : undefined}
+        >
           <Scissors />
           {label('/services')}
         </a>
-        <a href={book}>
+        <a href={book} aria-current={p === '/booking' ? 'page' : undefined}>
           <CalendarDays />
           {t('Book now', 'முன்பதிவு')}
         </a>
-        <a href={wa}>
-          {c.whatsapp ? <Whatsapp /> : <Phone />}
-          {c.whatsapp ? 'WhatsApp' : t('Call', 'அழைப்பு')}
+        <a href={call}>
+          <Phone />
+          {t('Call', 'அழைப்பு')}
         </a>
-        <a href={maps}>
+        <a href={maps} target="_blank" rel="noreferrer">
           <MapPin />
           {t('Directions', 'வழி')}
         </a>

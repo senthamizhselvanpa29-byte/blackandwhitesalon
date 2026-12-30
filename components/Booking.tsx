@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Check, Plus, Minus } from 'lucide-react'
+import { ArrowUpRight, Check, Plus, Minus, Play, Pause } from 'lucide-react'
+import { matchesService } from '@/lib/catalog'
+import { ServiceFilm } from './ServiceFilm'
 import {
   categories,
   showGroup,
@@ -17,7 +19,7 @@ import {
 } from '@/lib/model'
 import { api, calendar, message } from '@/lib/client'
 import { url } from '@/lib/site'
-import { Tool, Whatsapp } from './Art'
+import { Whatsapp } from './Art'
 type Times = { ready: boolean; closed: boolean; slots: string[]; rev: number }
 type Ticket = { ref: string; token: string }
 export default function Booking({
@@ -25,11 +27,13 @@ export default function Booking({
   ta,
   group,
   book,
+  demo,
 }: {
   c: Config
   ta: boolean
   group?: Group
   book: boolean
+  demo: boolean
 }) {
   const t = (en: string, tm: string) => (ta ? tm : en)
   const [query, search] = useState(''),
@@ -52,10 +56,23 @@ export default function Booking({
     key = ids.join(','),
     current = booking && ticket
   const allowed = c.staff.filter((p) => list.every((s) => p.skills.includes(s.group)))
-  const filtered = c.services.filter(
-    (s) =>
-      (!filter || s.group === filter) &&
-      (s.name + ' ' + s.ta + ' ' + s.detail + ' ' + s.tamil).toLowerCase().includes(query.toLowerCase()),
+  const filtered = c.services.filter((s) => (!filter || s.group === filter) && matchesService(s, query))
+  const [preview, focusPhoto] = useState('')
+  const [playing, play] = useState(false)
+  useEffect(() => {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => play(!motion.matches)
+    sync()
+    motion.addEventListener('change', sync)
+    return () => motion.removeEventListener('change', sync)
+  }, [])
+  const featured =
+    list.find((s) => s.id === ids.at(-1)) || filtered.find((s) => s.id === preview) || filtered[0]
+  const photoControl = (
+    <button type="button" className="filmToggle" onClick={() => play(!playing)}>
+      {playing ? <Pause size={14} /> : <Play size={14} />}
+      {playing ? t('Pause photos', 'நிறுத்து') : t('Play photos', 'இயக்கு')}
+    </button>
   )
   const [data, form] = useState({ name: '', phone: '', note: '', trap: '' })
   const label = (status: PublicBooking['status']) =>
@@ -92,7 +109,7 @@ export default function Booking({
       c.services.some((s) => s.id === k),
     )
     update(list)
-    if (book && location.hash.startsWith('#track=')) {
+    if (!demo && book && location.hash.startsWith('#track=')) {
       const [ref, token] = location.hash.slice(7).split('.')
       if (ref && token) track({ ref, token })
     }
@@ -116,7 +133,7 @@ export default function Booking({
     }
   }, [ticket])
   useEffect(() => {
-    if (!book || !key || (current && !moving)) return
+    if (demo || !book || !key || (current && !moving)) return
     let alive = true
     const load = () =>
       api('slots', { date, ids, staff })
@@ -138,7 +155,7 @@ export default function Booking({
       alive = false
       clearInterval(timer)
     }
-  }, [key, date, staff, book, !!current, moving])
+  }, [key, date, staff, book, !!current, moving, demo])
   async function act(op: string) {
     if (busy) return
     wait(true)
@@ -220,7 +237,8 @@ export default function Booking({
           </select>
         </label>
       )}
-      {date &&
+      {!demo &&
+        date &&
         (!times ? (
           <p>{t('Checking availability…', 'நேரம் சரிபார்க்கப்படுகிறது…')}</p>
         ) : times.closed ? (
@@ -257,109 +275,122 @@ export default function Booking({
   const disabled = busy || !times || times.closed || (times.ready && !time) || !date
   if (current && booking)
     return (
-      <section className="wrap section copy">
-        <small className="kicker">{booking.ref}</small>
-        <h2 aria-live="polite">{label(booking.status)}</h2>
-        <p>
-          {booking.items.join(' + ')}
-          <br />
-          {booking.date} {formatTime(booking.time)} · {money(booking.price, ta)} ·{' '}
-          {duration(booking.minutes)}
-        </p>
-        {booking.status === 'pending' && (
-          <p>
-            {t('Hold ends at', 'நேர ஒதுக்கீடு முடிவு')}{' '}
-            {new Date(booking.hold).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
-          </p>
-        )}
-        {['pending', 'requested'].includes(booking.status) && (
-          <p>
-            {t(
-              'This is a request. Wait for the salon to confirm before visiting.',
-              'இது கோரிக்கை மட்டுமே. சலூன் உறுதி செய்த பின் வரவும்.',
-            )}
-          </p>
-        )}
-        <div className="actions">
-          {c.whatsapp && ['pending', 'requested'].includes(booking.status) && (
-            <a
-              className="btn"
-              target="_blank"
-              rel="noreferrer"
-              href={
-                'https://wa.me/91' + c.whatsapp + '?text=' + encodeURIComponent(message(booking, ta))
-              }
-            >
-              <Whatsapp />
-              WhatsApp
-            </a>
-          )}
-          {contact}
-          <button
-            className="line"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(location.href)
-                copy(true)
-              } catch {
-                warn(t('Bookmark this page', 'இந்தப் பக்கத்தைச் சேமிக்கவும்'))
-              }
-            }}
-          >
-            {copied
-              ? t('Copied', 'நகலெடுக்கப்பட்டது')
-              : t('Copy private tracking link', 'தனிப்பட்ட இணைப்பை நகலெடு')}
-          </button>
-          {booking.status === 'confirmed' && (
-            <button className="line" onClick={() => calendar(booking)}>
-              {t('Add calendar reminder', 'நினைவூட்டல் சேர்')}
-            </button>
-          )}
+      <section className="wrap section receipt">
+        <div className="receiptImages">
+          {c.services
+            .filter((s) => booking.ids.includes(s.id) && s.photo)
+            .map((s) => (
+              <div className="receiptFilm" key={s.id}>
+                <ServiceFilm service={s} ta={ta} playing={playing} />
+              </div>
+            ))}
         </div>
-        {['confirmed', 'pending', 'requested'].includes(booking.status) && (
-          <>
-            <hr />
-            <div className="actions">
-              <button
-                className="line"
-                onClick={() => {
-                  update(booking.ids)
-                  setDate(booking.date)
-                  move(!moving)
-                }}
+        <div className="receiptCopy">
+          {c.services.some((s) => booking.ids.includes(s.id) && (s.slides?.length || 0) > 1) &&
+            photoControl}
+          <small className="kicker">{booking.ref}</small>
+          <h2 aria-live="polite">{label(booking.status)}</h2>
+          <p>
+            {booking.items.join(' + ')}
+            <br />
+            {booking.date} {formatTime(booking.time)} · {money(booking.price, ta)} ·{' '}
+            {duration(booking.minutes)}
+          </p>
+          {booking.status === 'pending' && (
+            <p>
+              {t('Hold ends at', 'நேர ஒதுக்கீடு முடிவு')}{' '}
+              {new Date(booking.hold).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
+            </p>
+          )}
+          {['pending', 'requested'].includes(booking.status) && (
+            <p>
+              {t(
+                'This is a request. Wait for the salon to confirm before visiting.',
+                'இது கோரிக்கை மட்டுமே. சலூன் உறுதி செய்த பின் வரவும்.',
+              )}
+            </p>
+          )}
+          <div className="actions">
+            {c.whatsapp && ['pending', 'requested'].includes(booking.status) && (
+              <a
+                className="btn"
+                target="_blank"
+                rel="noreferrer"
+                href={
+                  'https://wa.me/91' + c.whatsapp + '?text=' + encodeURIComponent(message(booking, ta))
+                }
               >
-                {t('Change date', 'தேதியை மாற்ற')}
-              </button>
-              <button
-                className="line"
-                disabled={busy}
-                onClick={() => {
-                  if (confirm(t('Cancel this visit?', 'ரத்து செய்யவா?'))) act('cancel')
-                }}
-              >
-                {t('Cancel request', 'ரத்து செய்ய')}
-              </button>
-            </div>
-            {moving && (
-              <>
-                {schedule}
-                <p>
-                  {t(
-                    'This releases your old time and requests a new confirmation.',
-                    'பழைய நேரம் ரத்து செய்யப்பட்டு மீண்டும் உறுதிப்படுத்த வேண்டும்.',
-                  )}
-                </p>
-                <button className="btn" disabled={disabled} onClick={() => act('move')}>
-                  {t('Request change', 'மாற்றம் கோரவும்')}
-                </button>
-              </>
+                <Whatsapp />
+                WhatsApp
+              </a>
             )}
-          </>
-        )}
-        {errorBox}
-        <p>
-          <a href={links}>{t('New booking', 'புதிய முன்பதிவு')} ↗</a>
-        </p>
+            {contact}
+            <button
+              className="line"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(location.href)
+                  copy(true)
+                } catch {
+                  warn(t('Bookmark this page', 'இந்தப் பக்கத்தைச் சேமிக்கவும்'))
+                }
+              }}
+            >
+              {copied
+                ? t('Copied', 'நகலெடுக்கப்பட்டது')
+                : t('Copy private tracking link', 'தனிப்பட்ட இணைப்பை நகலெடு')}
+            </button>
+            {booking.status === 'confirmed' && (
+              <button className="line" onClick={() => calendar(booking)}>
+                {t('Add calendar reminder', 'நினைவூட்டல் சேர்')}
+              </button>
+            )}
+          </div>
+          {['confirmed', 'pending', 'requested'].includes(booking.status) && (
+            <>
+              <hr />
+              <div className="actions">
+                <button
+                  className="line"
+                  onClick={() => {
+                    update(booking.ids)
+                    setDate(booking.date)
+                    move(!moving)
+                  }}
+                >
+                  {t('Change date', 'தேதியை மாற்ற')}
+                </button>
+                <button
+                  className="line"
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm(t('Cancel this visit?', 'ரத்து செய்யவா?'))) act('cancel')
+                  }}
+                >
+                  {t('Cancel request', 'ரத்து செய்ய')}
+                </button>
+              </div>
+              {moving && (
+                <>
+                  {schedule}
+                  <p>
+                    {t(
+                      'This releases your old time and requests a new confirmation.',
+                      'பழைய நேரம் ரத்து செய்யப்பட்டு மீண்டும் உறுதிப்படுத்த வேண்டும்.',
+                    )}
+                  </p>
+                  <button className="btn" disabled={disabled} onClick={() => act('move')}>
+                    {t('Request change', 'மாற்றம் கோரவும்')}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+          {errorBox}
+          <p>
+            <a href={links}>{t('New booking', 'புதிய முன்பதிவு')} ↗</a>
+          </p>
+        </div>
       </section>
     )
   if (ticket)
@@ -371,9 +402,17 @@ export default function Booking({
     )
   return (
     <section className={'wrap section ' + (group ? 'catalog' : 'cartLayout')}>
-      <div>
-        {group && <Tool g={group} />}
-        {book && <h2>{t('Choose your services', 'சேவைகளைத் தேர்வு செய்யவும்')}</h2>}
+      <div className="bookingMenu">
+        <div className="bookingHeading">
+          {book ? (
+            <h2>{t('Choose your services', 'சேவைகளைத் தேர்வு செய்யவும்')}</h2>
+          ) : (
+            <span>
+              {filtered.length} {t('services', 'சேவைகள்')}
+            </span>
+          )}
+          {filtered.some((s) => (s.slides?.length || 0) > 1) && photoControl}
+        </div>
         {!group && (
           <div className="filters">
             <input
@@ -381,9 +420,19 @@ export default function Booking({
               aria-label={t('Search services', 'சேவைகளைத் தேடு')}
               placeholder={t('Search services', 'சேவைகளைத் தேடு')}
               value={query}
-              onChange={(e) => search(e.target.value)}
+              onChange={(e) => {
+                search(e.target.value)
+                focusPhoto('')
+              }}
             />
-            <select aria-label="Category" value={filter} onChange={(e) => choose(e.target.value)}>
+            <select
+              aria-label={t('Category', 'வகை')}
+              value={filter}
+              onChange={(e) => {
+                choose(e.target.value)
+                focusPhoto('')
+              }}
+            >
               <option value="">{t('All services', 'அனைத்து சேவைகள்')}</option>
               {categories
                 .filter((g) => showGroup(c, g))
@@ -396,25 +445,52 @@ export default function Booking({
           </div>
         )}
         {!filtered.length && <p>{t('No matching services.', 'சேவை இல்லை.')}</p>}
-        {filtered.map((s) => (
-          <button
-            type="button"
-            className="service"
-            key={s.id}
-            aria-pressed={ids.includes(s.id)}
-            onClick={() => update(ids.includes(s.id) ? ids.filter((k) => k !== s.id) : [...ids, s.id])}
-          >
-            {s.photo && <img src={s.photo} alt="" loading="lazy" />}
-            <span>
-              <strong>{ta ? s.ta : s.name}</strong>
-              <span>{ta ? s.tamil : s.detail}</span>
-              <b>
-                {money(s.price, ta)} · {duration(s.minutes)}
-              </b>
-            </span>
-            {ids.includes(s.id) ? <Check /> : <Plus />}
-          </button>
-        ))}
+        {categories.map((g) => {
+          const options = filtered.filter((s) => s.group === g)
+          if (!options.length) return null
+          return (
+            <div key={g} className="bookingGroup">
+              {!group && (
+                <h3>
+                  {groups[g][+ta]} <small>{String(options.length).padStart(2, '0')}</small>
+                </h3>
+              )}
+              {options.map((s, i) => (
+                <button
+                  type="button"
+                  className="service"
+                  key={s.id}
+                  aria-pressed={ids.includes(s.id)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === 'mouse') focusPhoto(s.id)
+                  }}
+                  onFocus={() => focusPhoto(s.id)}
+                  onClick={() =>
+                    update(ids.includes(s.id) ? ids.filter((k) => k !== s.id) : [...ids, s.id])
+                  }
+                >
+                  {s.photo && (
+                    <ServiceFilm service={s} ta={ta} playing={playing} thumbnail stagger={i + 1} />
+                  )}
+                  <span className="serviceCopy">
+                    <strong>{ta ? s.ta : s.name}</strong>
+                    <span>{ta ? s.tamil : s.detail}</span>
+                    <b>
+                      {s.price === null && !s.minutes ? (
+                        t('Price & time on request', 'கட்டணம் மற்றும் நேரம் விசாரிக்கவும்')
+                      ) : (
+                        <>
+                          {money(s.price, ta)} · {duration(s.minutes)}
+                        </>
+                      )}
+                    </b>
+                  </span>
+                  {ids.includes(s.id) ? <Check /> : <Plus />}
+                </button>
+              ))}
+            </div>
+          )
+        })}
         {filtered.filter((v) => v.package).length >= 2 && (
           <details>
             <summary>{t('Compare packages', 'தொகுப்புகளை ஒப்பிடுக')}</summary>
@@ -440,13 +516,16 @@ export default function Booking({
         )}
       </div>
       <aside id="visit" className="cart">
+        {featured?.photo && (
+          <ServiceFilm key={featured.id} service={featured} ta={ta} playing={playing} />
+        )}
         <h3>{t('Your visit', 'உங்கள் வருகை')}</h3>
         {!list.length && <p>{t('Tap + to add a service.', 'சேவையைச் சேர்க்க + அழுத்தவும்.')}</p>}
         {list.map((s) => (
           <button
             key={s.id}
             className="between selected"
-            aria-label={'Remove ' + s.name}
+            aria-label={ta ? s.ta + ' நீக்கவும்' : 'Remove ' + s.name}
             onClick={() => update(ids.filter((i) => i !== s.id))}
           >
             {ta ? s.ta : s.name}
@@ -463,6 +542,16 @@ export default function Booking({
             {t('Book appointment', 'முன்பதிவு செய்ய')}
             <ArrowUpRight size={17} />
           </a>
+        ) : demo ? (
+          <>
+            {!!ids.length && schedule}
+            <p>
+              {t(
+                'Demo only. Call the salon to confirm your date, time and price.',
+                'இது மாதிரிப் பக்கம். தேதி, நேரம் மற்றும் கட்டணத்தை உறுதிப்படுத்த சலூனை அழைக்கவும்.',
+              )}
+            </p>
+          </>
         ) : (
           !!ids.length && (
             <form
@@ -494,10 +583,13 @@ export default function Booking({
                       required
                       inputMode="numeric"
                       pattern="[6-9][0-9]{9}"
-                      maxLength={10}
                       placeholder="9876543210"
                       value={data.phone}
-                      onChange={(e) => form({ ...data, phone: e.target.value })}
+                      onChange={(e) => {
+                        let v = e.target.value.replace(/\D/g, '')
+                        if (v.length > 10) v = v.replace(/^(91|0)/, '')
+                        form({ ...data, phone: v.slice(0, 10) })
+                      }}
                     />
                   </label>
                   <label>
@@ -550,7 +642,7 @@ export default function Booking({
         )}
         {errorBox}
         <p>{contact}</p>
-        {book && (
+        {book && !demo && (
           <button
             className="line"
             onClick={() => {
